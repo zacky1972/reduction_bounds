@@ -1485,7 +1485,7 @@ model by `$\max(c_{\mathrm{empty}},c_{\mathrm{hit}})+nc_{\mathrm{step}}$`, where
 local charge of a miss before continuing. This entry point checks the
 cost inequality for that model.
 
-## lists:member/2
+## Built-in list membership
 
 Call `ReductionBounds.infer_list_bound({:lists, :member, 2})` to check
 the bound for the Erlang built-in. The analysis uses the built-in value
@@ -1541,7 +1541,7 @@ The generated theorem `listValueAndBound` combines value agreement
 with both cost inequalities. It is checked by Lean when inference
 runs, and the ExUnit case exercises that path through the public API.
 
-## lists:reverse/2
+## Built-in list reversal
 
 Call `ReductionBounds.infer_list_bound({:lists, :reverse, 2})` to check
 the bound for reversal with an accumulator. Both inputs are proper
@@ -1922,7 +1922,7 @@ function is available. A value law alone observes the result of the
 computation, while the inequalities here relate that result model
 to a separately defined symbolic cost.
 
-[lynx-laws]: https://github.com/josevalim/lynx/blob/d74890ac7a446d57b762d0e4fcd3c848146b2ff6/README.md#getting-started-with-proofs
+[lynx-laws]: https://github.com/josevalim/lynx/blob/v0.2.0/README.md#getting-started-with-proofs
 
 ## Scope
 

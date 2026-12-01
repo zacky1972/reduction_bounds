@@ -1,7 +1,21 @@
 # Maintaining Lean and Lynx toolchains
 
-Lynx's fetched `lean-toolchain` file specifies the required Lean version.
+The resolved Lynx Hex package's `lean-toolchain` file specifies the required Lean version.
 Updating Elan and installing a Lean toolchain are separate operations.
+
+## Release compatibility
+
+The initial experimental release targets Mix projects. Verification uses the
+active Mix project's dependency paths and requires `lake` on `PATH`.
+
+The release check uses Linux x86-64, Elixir 1.20.5, OTP 29.1.2, Lynx 0.2.0 and
+Lean 4.36.0. The Mix version constraint admits other Elixir 1.x releases from
+1.20 onward. Consult the release checks for the combinations actually tested.
+Standalone BEAM releases are outside the supported execution context.
+
+ReductionBounds accepts Lynx 0.2.x. Install the Lean version named in the
+resolved Lynx package, since a consuming application resolves dependencies
+independently of this repository's lockfile.
 
 ## Updating Elan
 
@@ -35,8 +49,12 @@ Review and commit the resulting `mix.lock` changes after checking
 compatibility with your project. Installing a newer Lean toolchain alone
 does not update Lynx or verify compatibility with ReductionBounds.
 
-The Lynx revision recorded in `mix.lock` is integrated through
-ReductionBounds.Translation. This keeps ReductionBounds proof blocks separate
+The Lynx Hex version recorded in `mix.lock` is integrated through
+the translation adapter, which uses Lynx's Core translation and module
+assembly interfaces. The runner adapter uses the Lynx Lake executable and
+its JSON verification protocol. Public report types reference
+[`Lynx.Laws.report/0`](https://hexdocs.pm/lynx/0.2.0/Lynx.Laws.html#t:report/0).
+Recheck these interfaces before widening the dependency constraint. This keeps ReductionBounds proof blocks separate
 from Lynx's Core translation state. The runner adapter sends source modules
 without caller-supplied cache keys, retains the original diagnostic locations,
 and audits their axioms before accepting them. Persistent keys are computed by

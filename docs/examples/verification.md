@@ -51,7 +51,7 @@ This path requires a debug information backend that can provide Core
 Erlang. BEAM files with stripped debug information fall outside the
 initial scope, as do functions or dependencies that use constructs Lynx
 cannot translate.
-See [Lynx's module-loading implementation](https://github.com/josevalim/lynx/blob/d74890ac7a446d57b762d0e4fcd3c848146b2ff6/lib/lynx/translation.ex#L333-L385).
+See [Lynx's module-loading implementation](https://github.com/josevalim/lynx/blob/v0.2.0/lib/lynx/translation.ex#L335-L371).
 
 By default, verification resolves modules through readable `.beam` files on
 the code path. For modules defined in IEx or with `Code.compile_string/1`,
@@ -67,4 +67,4 @@ can reach Enumerable.File.Stream, whose implementation calls back into
 `Enum.reduce/3`. Lynx can encounter that path while translating
 `Enum.map/2` even when the intended inputs are lists. The resulting
 `cyclic module call` diagnostic is reported before Lean checks the proof.
-See [Lynx's cycle detection](https://github.com/josevalim/lynx/blob/d74890ac7a446d57b762d0e4fcd3c848146b2ff6/lib/lynx/translation.ex#L236-L270).
+See [Lynx's cycle detection](https://github.com/josevalim/lynx/blob/v0.2.0/lib/lynx/translation.ex#L258-L270).

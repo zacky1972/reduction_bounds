@@ -915,11 +915,13 @@ MIX_ENV=test mix compile
 MIX_ENV=test iex -S mix
 ```
 
-In a consuming project, add the same dependency to `deps/0` (or to the test
-environment used here):
+In a consuming project, add the dependency explicitly. The ReductionBounds
+Hex package does not install this test dependency for you. Add the following
+to `deps/0`, then run the test-environment commands above:
 
 ```elixir
-{:circular_buffer, git: "https://github.com/elixir-toniq/circular_buffer.git", tag: "v1.1.0"}
+{:circular_buffer,
+ git: "https://github.com/elixir-toniq/circular_buffer.git", tag: "v1.1.0", only: :test}
 ```
 
 **IEx version:** paste these calls into that shell:

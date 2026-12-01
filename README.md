@@ -7,18 +7,18 @@ runtime remains separate work.
 
 ## Installation
 
-Use Git and Elixir 1.20 or later in the 1.x series with a compatible
-Erlang/OTP version. Install [Elan](https://github.com/leanprover/elan),
+Use a Mix project with Elixir 1.20 or later in the 1.x series and a
+compatible Erlang/OTP version. Install [Elan](https://github.com/leanprover/elan),
 Lean's toolchain manager, and ensure `lean` and `lake` are on `PATH`.
 
-Add the GitHub `main` branch to `deps/0` in your project's `mix.exs`:
+Add the Hex package to `deps/0` in your project's `mix.exs`:
 
 ```elixir
-{:reduction_bounds, github: "zacky1972/reduction_bounds", branch: "main"}
+{:reduction_bounds, "~> 0.1.0"}
 ```
 
 From your project's root, fetch dependencies and install the exact Lean
-toolchain required by the fetched Lynx checkout:
+toolchain required by the resolved Lynx package:
 
 ```sh
 mix deps.get
@@ -33,6 +33,11 @@ Set `ELAN_TOOLCHAIN` from that file in each shell used for building or
 proof checking, unless your project has a matching `lean-toolchain` file.
 See [toolchain maintenance](docs/toolchains.md) for Elan and Lynx updates
 and instructions for working in this repository.
+
+Verify proofs from within the consuming Mix project. See
+[toolchain compatibility](docs/toolchains.md#release-compatibility) for the
+release check configuration. The 0.1 series is experimental, and future
+minor releases may change APIs and proof models.
 
 ## Getting started and Case Studies
 

@@ -9,7 +9,7 @@ output does not select a new backend or change defaults.
 
 ## What the pinned backend supports
 
-The locked Lynx revision is `7f0c8332a3b92e9a1bc9bb7b8710355701fbeba6`.
+The locked Lynx Hex version is 0.2.0.
 ReductionBounds.Translation holds proof blocks outside Lynx's Core translator.
 ReductionBounds.Runner renders source modules with public imports and axiom
 audits, and maps diagnostics back to the original proof locations. Internal
@@ -35,10 +35,10 @@ admission. It is separate from Lynx's scheduler inside a request. Warm closures
 are still supplied in deterministic dependency order. `LEAN_NUM_THREADS` affects
 Lean worker capacity independently of the VM callback budget.
 
-Primary implementation references at the current pinned revision:
+Implementation references for Lynx 0.2.0:
 
-- [Lynx command wrappers](https://github.com/josevalim/lynx/blob/7f0c8332a3b92e9a1bc9bb7b8710355701fbeba6/lib/lynx/commands.ex)
-- [Lean request lifecycle, cache keys and parallel verification](https://github.com/josevalim/lynx/blob/7f0c8332a3b92e9a1bc9bb7b8710355701fbeba6/Lean/Lynx/Runner.lean)
+- [Lynx command wrappers](https://github.com/josevalim/lynx/blob/v0.2.0/lib/lynx/commands.ex)
+- [Lean request lifecycle, cache keys and parallel verification](https://github.com/josevalim/lynx/blob/v0.2.0/Lean/Lynx/Runner.lean)
 
 The recorded Issue 8 measurements used the earlier sequential backend, including
 Lynx `d74890ac7a446d57b762d0e4fcd3c848146b2ff6`. Their source revisions,
