@@ -1,15 +1,19 @@
 defmodule ReductionBounds.MixProject do
   use Mix.Project
 
+  @version "0.1.0"
+  @source_url "https://github.com/zacky1972/reduction_bounds"
+
   def project do
     [
       app: :reduction_bounds,
-      version: "0.1.0",
+      version: @version,
       elixir: "~> 1.20",
       start_permanent: Mix.env() == :prod,
       deps: deps(),
-      name: "Reduction bounds",
-      description: "TODO: write a proper description",
+      name: "ReductionBounds",
+      description:
+        "Derive symbolic cost bounds for supported Erlang and Elixir functions and check them in Lean.",
       docs: docs(),
       package: package(),
       aliases: aliases(),
@@ -29,6 +33,8 @@ defmodule ReductionBounds.MixProject do
   def docs do
     [
       main: "readme",
+      source_url: @source_url,
+      source_ref: "v#{@version}",
       before_closing_head_tag: %{
         html: ~S"""
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
@@ -78,7 +84,6 @@ defmodule ReductionBounds.MixProject do
         "README.md",
         "docs/getting_started.md",
         "docs/case_studies.md",
-        "docs/test_performance.md",
         "docs/examples.md",
         "docs/examples/verification.md",
         "docs/examples/cost_contracts.md",
@@ -92,7 +97,10 @@ defmodule ReductionBounds.MixProject do
         "docs/examples/rpc_workflow.md",
         "docs/proof.md",
         "docs/roadmap.md",
+        "CHANGELOG.md",
         "docs/toolchains.md",
+        "docs/releasing.md",
+        "docs/test_performance.md",
         "docs/benchmarking.md",
         "docs/shared_proofs.md",
         "docs/job_budget.md",
@@ -113,15 +121,20 @@ defmodule ReductionBounds.MixProject do
         "docs/baselines/issue8-mac-job-calibration.md",
         "docs/baselines/issue8-final-validation.md",
         "LICENSE.md"
+      ],
+      groups_for_extras: [
+        "Using ReductionBounds": ~r{^(README|docs/(getting_started|case_studies|examples|proof))},
+        "Project and maintenance": ~r{^(CHANGELOG|LICENSE|docs/(toolchains|releasing|roadmap))},
+        "Performance history": ~r{^docs/}
       ]
     ]
   end
 
   def package do
     [
-      name: :reduction_bounds,
+      files: ~w(lib priv/lean/reduction_bounds mix.exs README.md LICENSE.md CHANGELOG.md),
       licenses: ["Apache-2.0"],
-      links: %{"GitHub" => "https://github.com/TODO/reduction_bounds"}
+      links: %{"GitHub" => @source_url}
     ]
   end
 
@@ -170,12 +183,11 @@ defmodule ReductionBounds.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:nstandard, "~> 0.5", runtime: false},
       {:ex_doc, "~> 0.40", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:spellweaver, "~> 0.1.8", only: [:dev, :test], runtime: false},
-      {:lynx, "~> 0.2"},
+      {:lynx, "~> 0.2.0"},
       {:circular_buffer,
        git: "https://github.com/elixir-toniq/circular_buffer.git", tag: "v1.1.0", only: :test}
     ]

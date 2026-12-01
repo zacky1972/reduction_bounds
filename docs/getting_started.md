@@ -7,29 +7,12 @@ concrete BEAM reduction count or a real-time deadline.
 
 ## 1. Prepare the tools
 
-Install Git, Elixir 1.20 or later in the 1.x series, a compatible Erlang/OTP,
+Install Elixir 1.20 or later in the 1.x series, a compatible Erlang/OTP,
 and [Elan](https://github.com/leanprover/elan). Put Elan's `lean` and `lake`
 commands on `PATH` (normally by adding `$HOME/.elan/bin`).
 
-Choose one project layout.
-
-### Work in this repository
-
-```sh
-git clone https://github.com/zacky1972/reduction_bounds.git
-cd reduction_bounds
-mix deps.get
-cmp lean-toolchain deps/lynx/lean-toolchain
-export ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)"
-elan toolchain install "$ELAN_TOOLCHAIN"
-lean --version
-lake --version
-mix compile
-```
-
-Keep the checked-out `mix.lock`; dependency updates are a separate maintenance
-operation. If the two toolchain files disagree, resolve that checkout/dependency
-mismatch using the [toolchain guide](toolchains.md) before proof checking.
+Use the Hex dependency to verify proofs in your Mix application. The repository
+checkout instructions are for contributors.
 
 ### Use an existing or new Mix application
 
@@ -37,7 +20,7 @@ For a new application, first run `mix new bounds_demo` and `cd bounds_demo`.
 Add this entry to `deps/0` in your application's `mix.exs`:
 
 ```elixir
-{:reduction_bounds, github: "zacky1972/reduction_bounds", branch: "main"}
+{:reduction_bounds, "~> 0.1.0"}
 ```
 
 Then, from that application's root:
@@ -56,6 +39,26 @@ Set `ELAN_TOOLCHAIN` again in each new shell unless a matching project
 dependency; installing the newest Lean independently may be incompatible.
 Repository test, benchmark and calibration commands later in these guides are
 for the ReductionBounds checkout, not a consuming application's own test suite.
+
+### Work in this repository
+
+Install Git for the checkout and its test dependencies.
+
+```sh
+git clone https://github.com/zacky1972/reduction_bounds.git
+cd reduction_bounds
+mix deps.get
+cmp lean-toolchain deps/lynx/lean-toolchain
+export ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)"
+elan toolchain install "$ELAN_TOOLCHAIN"
+lean --version
+lake --version
+mix compile
+```
+
+Keep the checked-out `mix.lock`; dependency updates are a separate maintenance
+operation. If the two toolchain files disagree, resolve that checkout/dependency
+mismatch using the [toolchain guide](toolchains.md) before proof checking.
 
 ## 2. Check the constant case in IEx
 

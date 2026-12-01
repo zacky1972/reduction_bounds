@@ -22,8 +22,8 @@ for list traversal, input contracts, and forwarding calls. The proof
 reference describes the supported shapes and assumptions:
 
 - [User-defined traversals](../proof.md#user-defined-list-traversals).
-- [Built-in membership](../proof.md#listsmember2).
-- [List reversal](../proof.md#listsreverse2).
+- [Built-in membership](../proof.md#built-in-list-membership).
+- [List reversal](../proof.md#built-in-list-reversal).
 - [Input contracts and forwarding calls](../proof.md#input-contracts-and-forwarding-calls).
 - [Conditional reversal](../proof.md#conditional-reversal).
 
