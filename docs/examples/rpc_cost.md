@@ -133,7 +133,7 @@ end)
 {:ok, candidate, proof} = RpcCostProof.build(profile, initial_queue, timeline)
 {:ok, postludes} = ProofInput.rpc_cost_postludes(proof,
   handler: candidate.server_contract.kind)
-reports = Verification.verify!(Lynx.Translation.new(postludes: postludes),
+reports = Verification.verify!(ReductionBounds.Translation.new(postludes: postludes),
                               cache: true, shared_modules: true)
 true = reports != [] and Enum.all?(reports, &(&1.status == :ok))
 ```

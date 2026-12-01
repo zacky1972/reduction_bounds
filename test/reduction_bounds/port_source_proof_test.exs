@@ -96,7 +96,7 @@ defmodule ReductionBounds.PortSourceProofTest do
 
   defp reports(proof) do
     {:ok, postludes} = ProofInput.port_source_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
 
     ReductionBounds.Verification.verify!(translation,
       postlude_imports: ["Erlang.erlang", "Erlang.maps"]

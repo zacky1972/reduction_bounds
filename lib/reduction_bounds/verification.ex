@@ -4,7 +4,7 @@ defmodule ReductionBounds.Verification do
 
   alias ReductionBounds.{ProofCache, ProofModules, ProofPreparation, VerificationJobs}
 
-  @typep translation :: %Lynx.Translation{}
+  @typep translation :: %ReductionBounds.Translation{}
 
   @fragment_imports ["Erlang.erlang", "Erlang.maps"]
 
@@ -30,7 +30,7 @@ defmodule ReductionBounds.Verification do
 
     files =
       translation
-      |> Lynx.Translation.assemble(cache: false)
+      |> ReductionBounds.Translation.assemble()
       |> Enum.map(fn
         %{"module" => "Erlang.postlude"} = file ->
           Map.update!(file, "imports", &Enum.uniq(imports ++ shared_imports ++ &1))
@@ -76,7 +76,7 @@ defmodule ReductionBounds.Verification do
     input |> files(opts) |> invoke(opts)
   end
 
-  defp files(%Lynx.Translation{} = translation, opts), do: assemble(translation, opts)
+  defp files(%ReductionBounds.Translation{} = translation, opts), do: assemble(translation, opts)
 
   defp files(files, opts) when is_list(files),
     do: ProofCache.finalize(files, Keyword.get(opts, :options, []), cache_policy(opts))
@@ -98,7 +98,7 @@ defmodule ReductionBounds.Verification do
             job: metadata
           })
 
-          Lynx.Commands.verify!(project, files, options: Keyword.get(opts, :options, []))
+          ReductionBounds.Runner.verify!(project, files, Keyword.get(opts, :options, []))
         end)
       end)
 
@@ -132,7 +132,7 @@ defmodule ReductionBounds.Verification do
 
   defp translate(translation, opts) do
     {module, function, arity} = Keyword.fetch!(opts, :target)
-    Lynx.Translation.translate(translation, module, [{function, arity}])
+    ReductionBounds.Translation.translate(translation, module, [{function, arity}])
   end
 
   defp measured(input, opts, path) do

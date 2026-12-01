@@ -107,7 +107,7 @@ defmodule ReductionBounds.ExecutionBoundTest do
     source = String.replace(proof.source, ~s/| 0 => ((charge "branch") + 0)/, "| 0 => 0")
     refute source == proof.source
     assert {:ok, postludes} = ProofInput.execution_postludes(%{proof | source: source})
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
 
     reports =
       ReductionBounds.Verification.verify!(translation,

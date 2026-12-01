@@ -82,7 +82,7 @@ alias ReductionBounds.{ProofInput, RpcProtocolProof, Verification}
 
 {:ok, candidate, proof} = RpcProtocolProof.build(model, events)
 {:ok, postludes} = ProofInput.rpc_postludes(proof)
-reports = Verification.verify!(Lynx.Translation.new(postludes: postludes))
+reports = Verification.verify!(ReductionBounds.Translation.new(postludes: postludes))
 Enum.all?(reports, &(&1.status == :ok))
 #=> true
 candidate.lean_status

@@ -347,7 +347,7 @@ defmodule ReductionBounds.BoundTransferTest do
   defp verify(candidate) do
     {proof, _evidence} = ProofInput.audit_bound(BoundTransfer.proof(candidate), candidate)
     {:ok, postludes} = ProofInput.transfer_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
     ReductionBounds.Verification.verify!(translation)
   end
 

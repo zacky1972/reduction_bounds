@@ -157,6 +157,6 @@ defmodule ReductionBounds.ProofModulesTest do
     }
 
     {:ok, postludes} = ProofInput.integer_postludes(proof)
-    Lynx.Translation.new(postludes: postludes)
+    ReductionBounds.Translation.new(postludes: postludes)
   end
 end

@@ -72,7 +72,7 @@ defmodule ReductionBounds.MailboxProofTest do
     {:ok, postludes} = ProofInput.rpc_mailbox_postludes(proof)
 
     files =
-      Verification.assemble(Lynx.Translation.new(postludes: postludes),
+      Verification.assemble(ReductionBounds.Translation.new(postludes: postludes),
         cache: true,
         shared_modules: true
       )
@@ -101,7 +101,7 @@ defmodule ReductionBounds.MailboxProofTest do
       )
 
     Verification.verify!(
-      Lynx.Translation.new(postludes: postludes),
+      ReductionBounds.Translation.new(postludes: postludes),
       Keyword.merge([cache: true, shared_modules: true], options)
     )
   end

@@ -192,7 +192,7 @@ defmodule ReductionBounds.ExecutionComparisonTest do
     proof = %{proof | source: proof.source <> "\n" <> source}
     {proof, _evidence} = ProofInput.audit_bound(proof, candidate)
     {:ok, postludes} = ProofInput.contract_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
     ReductionBounds.Verification.verify!(translation)
   end
 end

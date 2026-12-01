@@ -109,7 +109,7 @@ defmodule ReductionBounds.RpcCostProofTest do
     {:ok, postludes} = ProofInput.rpc_cost_postludes(proof, handler: c.server_contract.kind)
 
     Verification.verify!(
-      Lynx.Translation.new(postludes: postludes),
+      ReductionBounds.Translation.new(postludes: postludes),
       Keyword.merge([cache: true, shared_modules: true], options)
     )
   end

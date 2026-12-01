@@ -144,7 +144,7 @@ alias ReductionBounds.{RpcCompletionProof, ProofInput, Verification}
   conditions, initial_queue, timeline,
   goal: :success, progress: progress ++ [:no_failure_outcomes])
 {:ok, postludes} = ProofInput.rpc_completion_postludes(proof)
-reports = Verification.verify!(Lynx.Translation.new(postludes: postludes),
+reports = Verification.verify!(ReductionBounds.Translation.new(postludes: postludes),
                               cache: true, shared_modules: true)
 true = reports != [] and Enum.all?(reports, &(&1.status == :ok))
 ```

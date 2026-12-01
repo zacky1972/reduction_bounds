@@ -19,7 +19,7 @@ defmodule ReductionBounds.ProofFamilySupport do
       indentation: 0
     }
 
-    Lynx.Translation.new(postludes: ProofModules.load(roots) ++ [proof])
+    ReductionBounds.Translation.new(postludes: ProofModules.load(roots) ++ [proof])
   end
 end
 

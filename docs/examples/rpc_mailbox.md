@@ -128,7 +128,7 @@ validation work, not an additional set of inspections charged to the RPC client.
 alias ReductionBounds.{ProofInput, RpcMailboxProof, Verification}
 {:ok, candidate, proof} = RpcMailboxProof.build(profile, [{:atom, "old"}], timeline)
 {:ok, postludes} = ProofInput.rpc_mailbox_postludes(proof)
-reports = Verification.verify!(Lynx.Translation.new(postludes: postludes))
+reports = Verification.verify!(ReductionBounds.Translation.new(postludes: postludes))
 Enum.all?(reports, &(&1.status == :ok))
 #=> true
 ```
