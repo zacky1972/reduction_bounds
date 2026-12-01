@@ -17,7 +17,7 @@ defmodule ReductionBounds.Runner do
 
   # Lynx now owns persistent cache keys. Keep our policy and dependency
   # fingerprints outside its request, and send ordinary Lean source modules.
-  @spec verify!(String.t(), [map()], keyword()) :: [Lynx.report()]
+  @spec verify!(String.t(), [map()], keyword()) :: [Lynx.Laws.report()]
   def verify!(project, files, options) do
     groups = Enum.chunk_by(files, &Map.has_key?(&1, "cache_key"))
 

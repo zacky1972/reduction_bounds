@@ -386,9 +386,9 @@ defmodule ReductionBounds do
 
   @type target :: {module(), atom(), arity()}
   @type target_result ::
-          {:ok, [Lynx.report()]}
+          {:ok, [Lynx.Laws.report()]}
           | {:error,
-             {:verification_failed, [Lynx.report()]}
+             {:verification_failed, [Lynx.Laws.report()]}
              | {:lynx, Exception.t()}
              | :timeout
              | {:task_exit, term()}}
