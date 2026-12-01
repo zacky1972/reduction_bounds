@@ -268,8 +268,12 @@ defmodule ReductionBounds.IntegerSizeProofTest do
     analysis_path = Path.join(Path.dirname(path), "IntegerAnalysis.lean")
 
     translation =
-      Lynx.Translation.new(
-        postludes: [Lynx.Lean.from_file!(path), Lynx.Lean.from_file!(analysis_path), proof]
+      ReductionBounds.Translation.new(
+        postludes: [
+          ReductionBounds.Translation.from_file!(path),
+          ReductionBounds.Translation.from_file!(analysis_path),
+          proof
+        ]
       )
 
     ReductionBounds.Verification.verify!(translation)

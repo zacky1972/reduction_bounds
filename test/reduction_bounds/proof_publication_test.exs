@@ -18,7 +18,7 @@ defmodule ReductionBounds.ProofPublicationTest do
     proof = %Lynx.Lean{source: "theorem atomicPublication : True := by trivial", file: "atomic_publication.lean", span: {1, 1}, indentation: 0}
     {:ok, [size | rest]} = ProofInput.integer_postludes(proof)
     size = %{size | source: size.source <> "\\n-- #{nonce}\\n"}
-    reports = Verification.verify!(Lynx.Translation.new(postludes: [size | rest]), cache: true, shared_modules: true)
+    reports = Verification.verify!(ReductionBounds.Translation.new(postludes: [size | rest]), cache: true, shared_modules: true)
     true = Enum.all?(reports, &(&1.status == :ok))
     IO.puts("proof_reports:" <> JSON.encode!(Enum.map(reports, &Map.take(&1, [:module, :status, :cached]))))
     """

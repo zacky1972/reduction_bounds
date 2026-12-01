@@ -14,7 +14,7 @@ defmodule ReductionBounds.ProofInput do
   )
 
   @type read_error :: {:read_lean, Path.t(), File.posix()}
-  @typep translation :: %Lynx.Translation{}
+  @typep translation :: %ReductionBounds.Translation{}
 
   @spec assemble(translation()) :: [map()]
   def assemble(translation) do
@@ -214,7 +214,7 @@ defmodule ReductionBounds.ProofInput do
 
   defp load_source(filename, sources, lean_dir) do
     path = Path.join(lean_dir, filename)
-    {:cont, [Lynx.Lean.from_file!(path) | sources]}
+    {:cont, [ReductionBounds.Translation.from_file!(path) | sources]}
   rescue
     error in File.Error -> {:halt, {:error, {:read_lean, error.path, error.reason}}}
   end

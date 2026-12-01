@@ -1,7 +1,7 @@
 defmodule ReductionBounds.ProofModules do
   @moduledoc false
 
-  @typep translation :: %Lynx.Translation{}
+  @typep translation :: %ReductionBounds.Translation{}
 
   @entries [
     %{
@@ -307,7 +307,7 @@ defmodule ReductionBounds.ProofModules do
     Enum.map(closure(roots), fn entry ->
       case Map.get(entry, :producer) do
         nil ->
-          Lynx.Lean.from_file!(source_path(entry.source))
+          ReductionBounds.Translation.from_file!(source_path(entry.source))
 
         {module, function, args} ->
           %Lynx.Lean{
@@ -336,11 +336,11 @@ defmodule ReductionBounds.ProofModules do
   end
 
   defp named_file(entry, block, registry) do
-    # Produce prelude blocks through Lynx's public assembler and submit the
-    # documented named-module protocol through Lynx.Commands.verify!/3.
+    # Preserve the proof's source locations until the runner adapter renders
+    # this named module using Lynx's source-module protocol.
     [file] =
-      Lynx.Translation.new(postludes: [block, audit(block.file)])
-      |> Lynx.Translation.assemble(cache: false)
+      ReductionBounds.Translation.new(postludes: [block, audit(block.file)])
+      |> ReductionBounds.Translation.assemble()
 
     %{
       file

@@ -113,7 +113,7 @@ defmodule ReductionBounds.ProofCacheSupport do
     proof = %Lynx.Lean{source: source, file: "cache_pilot.lean", span: {1, 1}, indentation: 0}
     {:ok, [size | rest]} = ProofInput.integer_postludes(proof)
     size = %{size | source: size.source <> "\n-- isolated cache scenario #{nonce}\n"}
-    Lynx.Translation.new(postludes: [size | rest])
+    ReductionBounds.Translation.new(postludes: [size | rest])
   end
 
   defp assert_ok(reports) do

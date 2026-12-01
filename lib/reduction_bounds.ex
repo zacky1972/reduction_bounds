@@ -386,9 +386,9 @@ defmodule ReductionBounds do
 
   @type target :: {module(), atom(), arity()}
   @type target_result ::
-          {:ok, [Lynx.Laws.report()]}
+          {:ok, [Lynx.report()]}
           | {:error,
-             {:verification_failed, [Lynx.Laws.report()]}
+             {:verification_failed, [Lynx.report()]}
              | {:lynx, Exception.t()}
              | :timeout
              | {:task_exit, term()}}
@@ -1565,8 +1565,10 @@ defmodule ReductionBounds do
   end
 
   defp prepare_translation(postludes, beams, suffixes) do
-    translation = Lynx.Translation.new(postludes: postludes, termination_suffixes: suffixes)
-    {:ok, Enum.reduce(beams, translation, &Lynx.Translation.add(&2, &1))}
+    translation =
+      ReductionBounds.Translation.new(postludes: postludes, termination_suffixes: suffixes)
+
+    {:ok, Enum.reduce(beams, translation, &ReductionBounds.Translation.add(&2, &1))}
   rescue
     error in CompileError -> {:error, {:beam_registration, error}}
   end

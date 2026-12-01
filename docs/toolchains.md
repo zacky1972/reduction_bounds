@@ -35,6 +35,16 @@ Review and commit the resulting `mix.lock` changes after checking
 compatibility with your project. Installing a newer Lean toolchain alone
 does not update Lynx or verify compatibility with ReductionBounds.
 
+The Lynx revision recorded in `mix.lock` is integrated through
+`ReductionBounds.Translation`. This keeps ReductionBounds proof blocks separate
+from Lynx's Core translation state. The runner adapter sends source modules
+without caller-supplied cache keys, retains the original diagnostic locations,
+and audits their axioms before accepting them. Persistent keys are computed by
+Lynx. For `cache: :shared`, cached shared modules and uncached consumers run in
+separate requests, exchanging compiled artifacts in a temporary directory.
+That directory is passed through the child process environment, without
+changing the parent VM's `LEAN_PATH`.
+
 ## Working in this repository
 
 The tracked `lean-toolchain` file selects the project toolchain when

@@ -115,7 +115,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     {:ok, postludes} = ProofInput.rpc_completion_postludes(proof)
 
     files =
-      Verification.assemble(Lynx.Translation.new(postludes: postludes),
+      Verification.assemble(ReductionBounds.Translation.new(postludes: postludes),
         cache: true,
         shared_modules: true
       )
@@ -144,7 +144,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     {:ok, postludes} = ProofInput.rpc_completion_postludes(proof, options)
 
     Verification.verify!(
-      Lynx.Translation.new(postludes: postludes),
+      ReductionBounds.Translation.new(postludes: postludes),
       Keyword.merge([cache: true, shared_modules: true], Keyword.take(options, [:shared_modules]))
     )
   end

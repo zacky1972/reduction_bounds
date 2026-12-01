@@ -83,7 +83,7 @@ defmodule ReductionBounds.RpcProtocolProofTest do
     {:ok, postludes} = ProofInput.rpc_postludes(proof)
 
     [protocol, rpc, target] =
-      Verification.assemble(Lynx.Translation.new(postludes: postludes),
+      Verification.assemble(ReductionBounds.Translation.new(postludes: postludes),
         cache: true,
         shared_modules: true
       )
@@ -120,7 +120,7 @@ defmodule ReductionBounds.RpcProtocolProofTest do
     {:ok, postludes} = ProofInput.rpc_postludes(proof)
 
     Verification.verify!(
-      Lynx.Translation.new(postludes: postludes),
+      ReductionBounds.Translation.new(postludes: postludes),
       Keyword.merge([cache: true, shared_modules: true], options)
     )
   end

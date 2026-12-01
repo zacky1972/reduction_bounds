@@ -50,6 +50,6 @@ defmodule ReductionBounds.ProofPreparationIntegrationTest do
 
     {:ok, [size | rest]} = ProofInput.integer_postludes(proof)
     size = %{size | source: size.source <> "\n-- #{nonce}\n"}
-    Lynx.Translation.new(postludes: [size | rest])
+    ReductionBounds.Translation.new(postludes: [size | rest])
   end
 end

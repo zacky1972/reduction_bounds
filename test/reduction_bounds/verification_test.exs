@@ -25,6 +25,38 @@ defmodule ReductionBounds.VerificationTest do
     refute Map.has_key?(file, "cache_key")
   end
 
+  test "source module diagnostics retain the original inline proof location" do
+    proof = %Lynx.Lean{
+      source: "theorem invalidInline : False := by trivial",
+      file: "inline_proof.ex",
+      span: {41, 7},
+      indentation: 6
+    }
+
+    input = ReductionBounds.Translation.new(postludes: [proof])
+    assert [%{status: :error, diagnostics: diagnostics}] = Verification.verify!(input)
+
+    assert Enum.any?(
+             diagnostics,
+             &(&1.severity == :error and &1.file == proof.file and &1.line == 41)
+           )
+  end
+
+  test "explicit source modules cannot bypass the axiom audit" do
+    file = %{
+      "module" => "ExplicitProof",
+      "file" => "explicit_proof.lean",
+      "imports" => [],
+      "contents" => [],
+      "source" => "module\n@[expose] public section\ntheorem invalid : False := by sorry\n"
+    }
+
+    assert [%{status: :error, cached: false, diagnostics: diagnostics}] =
+             Verification.verify!([file], cache: false)
+
+    assert Enum.any?(diagnostics, &(&1.severity == :error and &1.message =~ "sorryAx"))
+  end
+
   @tag :tmp_dir
   test "measures successful verification without changing its reports", %{tmp_dir: dir} do
     source = translation("theorem sample : True := by trivial")
@@ -85,7 +117,7 @@ defmodule ReductionBounds.VerificationTest do
 
   defp translation(source) do
     proof = %Lynx.Lean{source: source, file: "boundary_test.lean", span: {1, 1}, indentation: 0}
-    Lynx.Translation.new(postludes: [proof])
+    ReductionBounds.Translation.new(postludes: [proof])
   end
 
   defp events(path),

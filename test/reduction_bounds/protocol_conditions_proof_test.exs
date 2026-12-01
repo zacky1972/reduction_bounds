@@ -80,7 +80,7 @@ defmodule ReductionBounds.ProtocolConditionsProofSupport do
 
   def reports(proof) do
     {:ok, postludes} = ProofInput.protocol_condition_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
 
     ReductionBounds.Verification.verify!(translation,
       postlude_imports: ["Erlang.erlang", "Erlang.maps"]

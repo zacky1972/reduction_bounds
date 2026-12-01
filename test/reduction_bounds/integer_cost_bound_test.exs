@@ -427,7 +427,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
   defp verify(candidate) do
     {proof, _evidence} = ProofInput.audit_bound(IntegerCostBound.proof(candidate), candidate)
     {:ok, postludes} = ProofInput.integer_cost_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
     ReductionBounds.Verification.verify!(translation)
   end
 

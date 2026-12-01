@@ -173,7 +173,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
         ] do
       proof = IntegerAnalysis.proof(falsified)
       assert {:ok, postludes} = ReductionBounds.ProofInput.integer_postludes(proof)
-      translation = Lynx.Translation.new(postludes: postludes)
+      translation = ReductionBounds.Translation.new(postludes: postludes)
 
       reports =
         ReductionBounds.Verification.verify!(translation)

@@ -174,7 +174,7 @@ alias ReductionBounds.{RpcSourceProof, ProofInput, Verification}
 # For dynamically compiled targets, also pass beam_binaries: [...].
 {:ok, postludes} = ProofInput.rpc_source_postludes(proof,
   handler: candidate.server_contract.kind)
-reports = Verification.verify!(Lynx.Translation.new(postludes: postludes),
+reports = Verification.verify!(ReductionBounds.Translation.new(postludes: postludes),
                               cache: true, shared_modules: true)
 true = reports != [] and Enum.all?(reports, &(&1.status == :ok))
 ```

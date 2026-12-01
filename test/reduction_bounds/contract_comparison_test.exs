@@ -181,7 +181,7 @@ defmodule ReductionBounds.ContractComparisonTest do
   defp verify(candidate) do
     {proof, _evidence} = ProofInput.audit_bound(ContractComparison.proof(candidate), candidate)
     {:ok, postludes} = ProofInput.contract_postludes(proof)
-    translation = Lynx.Translation.new(postludes: postludes)
+    translation = ReductionBounds.Translation.new(postludes: postludes)
     ReductionBounds.Verification.verify!(translation)
   end
 end

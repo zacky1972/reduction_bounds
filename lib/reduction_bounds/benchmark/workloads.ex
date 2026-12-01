@@ -28,7 +28,8 @@ defmodule ReductionBounds.Benchmark.Workloads do
       {:ok, postludes} = ReductionBounds.ProofInput.integer_postludes(proof)
 
       reports =
-        ReductionBounds.Verification.verify!(Lynx.Translation.new(postludes: postludes),
+        ReductionBounds.Verification.verify!(
+          ReductionBounds.Translation.new(postludes: postludes),
           target: {__MODULE__, :concurrent_integer, n}
         )
 
@@ -57,7 +58,9 @@ defmodule ReductionBounds.Benchmark.Workloads do
       source: "theorem benchmarkProbe : True := by trivial"
     }
 
-    reports = ReductionBounds.Verification.verify!(Lynx.Translation.new(postludes: [proof]))
+    reports =
+      ReductionBounds.Verification.verify!(ReductionBounds.Translation.new(postludes: [proof]))
+
     true = reports != [] and Enum.all?(reports, &(&1.status == :ok))
     :ok
   end

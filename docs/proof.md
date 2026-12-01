@@ -2107,7 +2107,7 @@ result.completion.status
 result.completion.active_event_bound
 #=> 139
 {:ok, postludes} = ReductionBounds.ProofInput.port_completion_postludes(proof)
-translation = Lynx.Translation.new(postludes: postludes)
+translation = ReductionBounds.Translation.new(postludes: postludes)
 project = Path.join(Mix.Project.deps_paths()[:lynx], "Lean")
 reports = Lynx.Commands.verify!(project, ReductionBounds.ProofInput.assemble(translation))
 ```
