@@ -75,7 +75,7 @@ defmodule ReductionBounds.Benchmark do
 
       report
     after
-      unless opts[:keep_workspace], do: File.rm_rf!(workspace)
+      if !opts[:keep_workspace], do: File.rm_rf!(workspace)
     end
   end
 

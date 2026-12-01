@@ -9,7 +9,7 @@ defmodule ReductionBounds.Benchmark.Calibration do
 
   @spec run(keyword()) :: map()
   def run(opts) do
-    unless source_state()["source_status"] == "",
+    if source_state()["source_status"] != "",
       do: Mix.raise("calibration requires a clean committed source tree")
 
     output = Path.expand(opts[:output])
@@ -46,7 +46,7 @@ defmodule ReductionBounds.Benchmark.Calibration do
     save(output, report)
     File.write!(Path.rootname(output) <> ".md", markdown(comparison))
     Mix.shell().info("Calibration report: #{output}")
-    unless comparison.comparable, do: Mix.raise("calibration is not comparable; see #{output}")
+    if !comparison.comparable, do: Mix.raise("calibration is not comparable; see #{output}")
     report
   end
 

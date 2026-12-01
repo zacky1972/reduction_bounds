@@ -57,7 +57,7 @@ defmodule ReductionBounds.ProofPreparation do
   defp reused(keys, verify) do
     reports = verify.()
     {_ready, failed} = classify(keys, reports)
-    unless failed == [], do: finish({:invalidate, failed})
+    if failed != [], do: finish({:invalidate, failed})
     reports
   catch
     kind, reason ->

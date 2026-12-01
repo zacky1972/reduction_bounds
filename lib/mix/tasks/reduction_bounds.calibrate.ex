@@ -64,7 +64,7 @@ defmodule Mix.Tasks.ReductionBounds.Calibrate do
   defp jobs!(text) do
     jobs = Enum.map(String.split(text, ","), &Integer.parse/1)
 
-    unless Enum.all?(jobs, &match?({n, ""} when n > 0, &1)),
+    if !Enum.all?(jobs, &match?({n, ""} when n > 0, &1)),
       do: Mix.raise("jobs must be comma-separated positive integers")
 
     jobs = Enum.map(jobs, &elem(&1, 0))
@@ -76,12 +76,12 @@ defmodule Mix.Tasks.ReductionBounds.Calibrate do
   end
 
   defp validate!(opts) do
-    unless opts[:lean_threads] > 0 and opts[:max_cases] > 0 and opts[:seed] >= 0 and
-             opts[:trials] > 0 and opts[:suite_repetitions] > 0,
-           do:
-             Mix.raise(
-               "threads, max-cases, trials and suite-repetitions must be positive; seed must be nonnegative"
-             )
+    if !(opts[:lean_threads] > 0 and opts[:max_cases] > 0 and opts[:seed] >= 0 and
+           opts[:trials] > 0 and opts[:suite_repetitions] > 0),
+       do:
+         Mix.raise(
+           "threads, max-cases, trials and suite-repetitions must be positive; seed must be nonnegative"
+         )
 
     validate_test_files!(opts[:test_files])
   end
@@ -90,12 +90,12 @@ defmodule Mix.Tasks.ReductionBounds.Calibrate do
     if selection do
       files = String.split(selection, ",")
 
-      unless Enum.all?(
-               files,
-               &(String.starts_with?(Path.expand(&1), Path.expand("test") <> "/") and
-                   String.ends_with?(&1, "_test.exs") and File.regular?(&1))
-             ),
-             do: Mix.raise("test-files must select existing test files inside test/")
+      if !Enum.all?(
+           files,
+           &(String.starts_with?(Path.expand(&1), Path.expand("test") <> "/") and
+               String.ends_with?(&1, "_test.exs") and File.regular?(&1))
+         ),
+         do: Mix.raise("test-files must select existing test files inside test/")
     end
   end
 end

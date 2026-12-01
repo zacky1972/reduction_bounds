@@ -55,7 +55,7 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
   defp arguments!(args) do
     {opts, paths, invalid} = OptionParser.parse(args, strict: [output: :string])
 
-    unless length(paths) == 1 and invalid == [] and opts[:output],
+    if !(length(paths) == 1 and invalid == [] and opts[:output]),
       do: Mix.raise("usage: mix reduction_bounds.assess REPORT.json --output REVIEW.json")
 
     {Path.expand(hd(paths)), Path.expand(opts[:output])}
@@ -69,7 +69,7 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
   defp read_benchmark!(input) do
     benchmark = input |> File.read!() |> JSON.decode!()
 
-    unless is_map(benchmark) and is_list(benchmark["runs"]),
+    if !(is_map(benchmark) and is_list(benchmark["runs"])),
       do: Mix.raise("input must be a benchmark report with runs")
 
     benchmark

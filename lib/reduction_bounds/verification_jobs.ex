@@ -26,7 +26,7 @@ defmodule ReductionBounds.VerificationJobs do
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
     limit = Keyword.get_lazy(opts, :limit, &configured_limit/0)
-    unless is_integer(limit) and limit > 0, do: raise(ArgumentError, "invalid Lean job limit")
+    if !(is_integer(limit) and limit > 0), do: raise(ArgumentError, "invalid Lean job limit")
     name = Keyword.get(opts, :name, __MODULE__)
     GenServer.start_link(__MODULE__, limit, if(name, do: [name: name], else: []))
   end

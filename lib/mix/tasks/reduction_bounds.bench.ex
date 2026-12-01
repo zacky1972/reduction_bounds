@@ -66,7 +66,7 @@ defmodule Mix.Tasks.ReductionBounds.Bench do
     validate_numbers!(opts)
     names = if opts[:suite_only], do: [], else: selected_workloads(opts)
 
-    unless (names != [] or opts[:suite_only]) and Enum.all?(names, &(&1 in Workloads.names())),
+    if !((names != [] or opts[:suite_only]) and Enum.all?(names, &(&1 in Workloads.names()))),
       do: Mix.raise("invalid workload selection")
 
     opts = Keyword.put(opts, :suite_files, selected_test_files(opts))
@@ -84,12 +84,12 @@ defmodule Mix.Tasks.ReductionBounds.Bench do
   end
 
   defp validate_numbers!(opts) do
-    unless opts[:repetitions] >= 1 and opts[:max_cases] >= 1 and opts[:seed] >= 0 and
-             opts[:suite_repetitions] >= 0,
-           do:
-             Mix.raise(
-               "repetitions and max-cases must be positive; seed and suite-repetitions must be nonnegative"
-             )
+    if !(opts[:repetitions] >= 1 and opts[:max_cases] >= 1 and opts[:seed] >= 0 and
+           opts[:suite_repetitions] >= 0),
+       do:
+         Mix.raise(
+           "repetitions and max-cases must be positive; seed and suite-repetitions must be nonnegative"
+         )
   end
 
   defp selected_test_files(opts) do
@@ -100,9 +100,9 @@ defmodule Mix.Tasks.ReductionBounds.Bench do
   end
 
   defp validate_test_file!(file) do
-    unless String.starts_with?(Path.expand(file), Path.expand("test") <> "/") and
-             String.ends_with?(file, "_test.exs") and File.regular?(file),
-           do: Mix.raise("test-files must select existing test files inside test/")
+    if !(String.starts_with?(Path.expand(file), Path.expand("test") <> "/") and
+           String.ends_with?(file, "_test.exs") and File.regular?(file)),
+       do: Mix.raise("test-files must select existing test files inside test/")
   end
 
   defp selected_workloads(opts) do

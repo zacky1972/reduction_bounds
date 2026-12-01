@@ -440,7 +440,8 @@ defmodule ReductionBounds.ProofInput do
   end
 
   defp case_study_theorems(%{source: :port_completion} = candidate) do
-    generic = ~w(ReductionBounds.PortCompletion.advanceDecreases
+    generic =
+      ~w(ReductionBounds.PortCompletion.advanceDecreases
       ReductionBounds.PortCompletion.checkMovesSound ReductionBounds.PortCompletion.Moves.erased
       ReductionBounds.PortCompletion.Moves.bounded ReductionBounds.PortCompletion.acceptedPreserves
       ReductionBounds.PortCompletion.noRetransmission ReductionBounds.PortCompletion.behaviorInvariant
@@ -450,6 +451,7 @@ defmodule ReductionBounds.ProofInput do
       ReductionBounds.PortCompletion.suppliedPostAcceptance ReductionBounds.PortCompletion.suppliedSuccessSpec
       ReductionBounds.PortCompletion.suppliedStateInvariant
       ReductionBounds.PortCompletion.suppliedTerminalBudget)
+
     generic ++ port_trace_theorems(candidate) ++ port_completion_theorems(candidate)
   end
 

@@ -82,7 +82,7 @@ defmodule ReductionBounds.ProofCache do
         {name, if(name in @runtime_imports, do: :lynx_runtime)}
 
       name in names ->
-        unless Map.has_key?(keys, name),
+        if !Map.has_key?(keys, name),
           do: raise(ArgumentError, "verification dependency must precede its consumer: #{name}")
 
         {name, keys[name]}

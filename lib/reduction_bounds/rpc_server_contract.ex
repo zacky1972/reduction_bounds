@@ -132,7 +132,8 @@ defmodule ReductionBounds.RpcServerContract do
          input_sizes: [_],
          cost_contract: %{cost_unit: :server_work, functions: functions}
        })
-       when is_map(functions), do: target(t)
+       when is_map(functions),
+       do: target(t)
 
   defp reusable(_bound), do: {:error, :rpc_handler_requires_declarative_server_work_bound}
 
