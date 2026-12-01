@@ -142,8 +142,12 @@ defmodule ReductionBounds.IntegerSizeTest do
     end
 
     refute IntegerSize.valid?(%{})
-    assert_raise ArgumentError, fn -> IntegerSize.contains?(%IntegerSize{}, 1.0) end
-    assert_raise ArgumentError, fn -> IntegerSize.contains?(%{}, 0) end
+
+    assert_raise ArgumentError, fn ->
+      IntegerSize.contains?(%IntegerSize{}, Process.get(make_ref(), 1.0))
+    end
+
+    assert_raise ArgumentError, fn -> IntegerSize.contains?(Process.get(make_ref(), %{}), 0) end
   end
 
   test "membership supports magnitudes above a machine word" do
@@ -167,7 +171,9 @@ defmodule ReductionBounds.IntegerSizeTest do
       refute IntegerSize.contains?(:unreachable, value)
     end
 
-    assert_raise ArgumentError, fn -> IntegerSize.contains?(:unreachable, 1.0) end
+    assert_raise ArgumentError, fn ->
+      IntegerSize.contains?(:unreachable, Process.get(make_ref(), 1.0))
+    end
   end
 
   test "normalization detects every kind of empty constraint set" do
@@ -243,7 +249,7 @@ defmodule ReductionBounds.IntegerSizeTest do
     large = Integer.pow(2, 200)
     assert IntegerSize.from_integer(large).magnitude_bits == 201
     assert IntegerSize.from_integer(-large).magnitude_bits == 201
-    assert_raise ArgumentError, fn -> IntegerSize.from_integer(1.0) end
+    assert_raise ArgumentError, fn -> IntegerSize.from_integer(Process.get(make_ref(), 1.0)) end
   end
 
   test "addition and subtraction propagate signed endpoints and magnitude bounds" do
@@ -526,6 +532,8 @@ defmodule ReductionBounds.IntegerSizeTest do
       assert IntegerSize.contains?(narrowed, value)
     end
 
-    assert_raise ArgumentError, fn -> IntegerSize.assume(size, :unknown, 0, true) end
+    assert_raise ArgumentError, fn ->
+      IntegerSize.assume(size, Process.get(make_ref(), :unknown), 0, true)
+    end
   end
 end

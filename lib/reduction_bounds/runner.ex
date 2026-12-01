@@ -142,7 +142,9 @@ defmodule ReductionBounds.Runner do
 
   defp resolve_import(name, current, names) do
     if String.starts_with?(name, ["Erlang.", "Elixir."]) and
-         (name == current or name not in names), do: "Lynx.Modules." <> name, else: name
+         (name == current or name not in names),
+       do: "Lynx.Modules." <> name,
+       else: name
   end
 
   defp source_options(options) do
