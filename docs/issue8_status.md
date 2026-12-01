@@ -1,10 +1,24 @@
 # Issue 8 status
 
-Updated 2026-11-24. The original issue describes the initial inspection at
+Updated 2026-12-01. The implementation and measurement record below originated
+on 2026-11-24; its measurements precede the Lynx backend update. The original issue describes the initial inspection at
 `b17e195`; it is not a description of the current implementation. The successful
 reference-Mac calibration measures clean source `6ff038cebf09969e38498957e83393193527ba6a`.
 
-## Implemented and validated
+## Current backend update
+
+The lockfile now selects Lynx `7f0c8332a3b92e9a1bc9bb7b8710355701fbeba6` and
+Lean 4.36.0. ReductionBounds keeps proof blocks in its own translation adapter;
+Lynx computes persistent keys and verifies independent ready modules in parallel
+within each request. Cache-policy groups use separate fresh runner processes
+under one admitted callback. Reusable sessions and extra scheduling across
+requests are not integrated. See [shared proofs](shared_proofs.md).
+
+The earlier 345-test calibration and optimization assessments below remain
+historical results. They do not measure this new backend or establish an updated
+job/thread optimum. No new throughput or memory result is asserted here.
+
+## Historical implementation and validation
 
 - One verification boundary finalizes imports and dependency-aware artifact keys.
 - Named shared modules and reusable generated models preserve kernel checking,
@@ -43,10 +57,11 @@ reference-Mac profile is 4 jobs and 2 Lean threads; the portable fallback remain
 60,000 ms. Embedded and cache-bypass comparisons remain supported using the same
 source providers. See [verification defaults](verification_defaults.md).
 
-No persistent runner or cold DAG scheduler is introduced. The current backend
-starts one runner per call and processes modules in dependency order. Existing
-paired residuals exclude admission waiting but do not isolate startup, and miss
-times do not establish a cold dependency critical path.
+No persistent runner is integrated. The current adapter starts one process per
+cache-policy group with ready modules, and Lynx verifies ready modules in parallel inside
+each request. Historical paired residuals exclude admission waiting but do not
+isolate startup; current parallel multi-module timings have no additive residual.
+Miss-time sums do not establish a dependency critical path.
 
 ## Open work and issue disposition
 
@@ -57,7 +72,7 @@ recorded evidence. Repeating the reference profile with rotated order would
 strengthen its recommendation; it is not a prerequisite for publishing this
 single-trial result. Neither 2 nor 4 is a universal optimum.
 
-Runner reuse and cold DAG scheduling remain conditional follow-ups under the
+Runner reuse and additional scheduling across requests remain conditional under the
 [optimization review](runner_optimization_review.md). Do not treat deferred
 backends as implemented or infer their expected savings from aggregate residuals.
 

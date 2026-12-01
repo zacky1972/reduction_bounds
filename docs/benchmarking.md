@@ -43,12 +43,19 @@ initial compilation needed to load this Mix task are outside the measured scope.
 - Request events separate assembly from the runner call and preserve module
   `time_ms`, `cached`, status, and available theorem timings. The runner's module
   durations cover rendering, imports, elaboration, auditing, and artifact writes.
-- `runner_non_module_wall_ms` is the request interval after assembly minus module time. It includes
-  preparation coordination, job admission queueing, Lake/process startup, shared-runtime initialization,
-  protocol, and teardown.
+- Module durations can overlap inside one request. Current events record
+  `module_schedule: "dependency_ready_parallel"`; `module_wall_ms` remains their
+  cumulative sum, not an elapsed phase duration. `runner_non_module_wall_ms` is
+  `null` for multi-module requests, and its aggregate is unavailable if any
+  completed request lacks an additive residual. For zero or one module, it is
+  the post-assembly request interval minus module time, including preparation
+  and admission waits as well as runner-related overhead. Historical events
+  retain the earlier arithmetic field; it is not a startup measurement.
   The pinned Lynx API cannot isolate these components individually. The
   `runner_empty` and `runner_runtime` workloads provide empty-request and trivial-proof
-  one-shot probes. The empty request skips runtime imports in the pinned runner.
+  boundary probes. The current empty-input path launches no runner; it measures
+  VM/application and verification-boundary work, not Lake startup. Older empty
+  probes invoked Lynx directly. Inspect the recorded revision before comparing them.
   Differences between separate runs are estimates, not isolated startup or
   exact initialization timings.
 - Empty theorem-timing arrays mean timings are unavailable (or no elaboration
@@ -72,8 +79,8 @@ comparing revisions. Do not infer a speedup from a single noisy run.
 
 ## Verification boundary
 
-The internal verification boundary finalizes imports and cache keys before
-invoking the existing Lynx runner. Production APIs and proof-test helpers use the
+The internal verification boundary finalizes imports and internal dependency
+fingerprints before invoking the runner adapter. Production APIs and proof-test helpers use the
 same boundary. Result/error formats, target ordering, and timeouts are retained.
 Verification reports include the shared modules before
 `Erlang.postlude`; every report must succeed for the request to be accepted.
@@ -85,10 +92,15 @@ list/composed proofs, and buffer/periodic models. Existing namespaces and source
 locations are retained. A supervised coordinator coalesces overlapping cold
 preparation in one application. See [shared proof modules](shared_proofs.md)
 for dependency handling, readiness, failure and cancellation behavior.
-The pinned runner still processes its dependency-ordered inputs sequentially.
+The pinned Lynx runner verifies ready independent modules in parallel within
+each request and returns reports in input order. The adapter uses a fresh
+runner for each consecutive cache-policy group with ready modules, under one admission
+slot. Empty input launches no runner.
 
-Keys cover the complete finalized module input, ordered dependency keys, and
-effective Lean options. Lynx additionally partitions artifacts by Lean version,
+Internal fingerprints cover the complete finalized module input, ordered
+dependencies, and effective Lean options. They control eligibility and preparation
+coordination, but are removed before submission. Lynx computes the actual
+persistent keys from final requests and dependency keys, partitioned by Lean version,
 compiled runtime hashes, and options. Unknown external imports disable caching
 for their consumers and dependents because Lynx's runtime fingerprint does not
 cover arbitrary compiled modules. Both shared modules and generated targets are
@@ -101,7 +113,7 @@ To bypass verification-cache reuse in application workflows:
 REDUCTION_BOUNDS_PROOF_CACHE=off mix test
 ```
 
-To compare the original concatenated-source implementation:
+To compare concatenated proof sources through the current source-module protocol:
 
 ```sh
 REDUCTION_BOUNDS_PROOF_MODE=embedded mix test
@@ -131,5 +143,6 @@ For a controlled sequential comparison of global job budgets, use
 
 See the [conditional runner optimization review](runner_optimization_review.md)
 for paired call residuals, cache-policy evidence and the gates for runner reuse
-and cold dependency scheduling. Use `mix reduction_bounds.assess` to reprocess
+and additional scheduling across requests. Lynx's existing module parallelism
+does not establish a measured speedup on this workload. Use `mix reduction_bounds.assess` to reprocess
 a stored benchmark with adjacent event artifacts without invoking Lean.

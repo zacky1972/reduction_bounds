@@ -1,6 +1,20 @@
 defmodule ReductionBounds.Runner do
   @moduledoc false
 
+  @doc false
+  @spec backend() :: map()
+  def backend() do
+    %{
+      request_mode: "one_shot",
+      request_partition: "cache_policy_groups",
+      module_schedule: "dependency_ready_parallel",
+      cache_keys: "computed_by_lynx_runner",
+      shared_preparation: "coalesced_dependency_closure",
+      empty_request: "no_runner_launch",
+      reusable_session_api: "not integrated"
+    }
+  end
+
   # Lynx now owns persistent cache keys. Keep our policy and dependency
   # fingerprints outside its request, and send ordinary Lean source modules.
   @spec verify!(String.t(), [map()], keyword()) :: [Lynx.report()]

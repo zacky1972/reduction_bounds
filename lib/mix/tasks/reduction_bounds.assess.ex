@@ -11,8 +11,9 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
   Missing events are reported explicitly; saved absolute paths are not followed.
   Legacy events without actual call timing or cache-policy fields remain unknown.
   The JSON and adjacent Markdown summary support a conditional optimization review;
-  neither reusable runners nor cold dependency scheduling are enabled or recommended
-  automatically. See `docs/runner_optimization_review.md` for the decision criteria.
+  it does not enable reusable sessions or additional scheduling across requests.
+  Lynx already schedules ready modules in parallel within a request. See
+  `docs/runner_optimization_review.md` for the decision criteria and legacy evidence.
   """
 
   use Mix.Task
@@ -42,7 +43,7 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
       metadata: benchmark["metadata"],
       runs: runs,
       decision:
-        "deferred: review controlled throughput, attribution, supported APIs and lifecycle checks before implementing either optimization"
+        "review controlled throughput, attribution, supported APIs and lifecycle checks before adding sessions or scheduling across requests; Lynx already supports parallel modules within a request"
     }
 
     File.mkdir_p!(Path.dirname(output))
@@ -98,7 +99,7 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
       Enum.map(report.runs, fn run ->
         rows =
           for {group, stats} <- get_in(run, [:evidence, :request_groups]) || %{} do
-            "| #{group} | #{stats.requests} | #{stats.paired_requests} | #{inspect(stats.runner_call_wall_ms_sum)} | #{inspect(stats.paired_runner_non_module_wall_ms_sum)} |"
+            "| #{group} | #{stats.requests} | #{stats.paired_requests} | #{stats.parallel_timing_requests} | #{inspect(stats.runner_call_wall_ms_sum)} | #{inspect(stats.paired_runner_non_module_wall_ms_sum)} |"
           end
 
         Enum.join(
@@ -107,8 +108,8 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
             "",
             "Events: #{run.events_status}. Command wall: #{inspect(run.command_wall_ms)} ms. Exit: #{inspect(run.exit_status)}.",
             "",
-            "| Request group | Requests | Valid timing pairs | Known call ms, sum | Paired residual ms, sum |",
-            "| --- | ---: | ---: | ---: | ---: |",
+            "| Request group | Requests | Valid timing pairs | Parallel pairs excluded | Known call ms, sum | Paired residual ms, sum |",
+            "| --- | ---: | ---: | ---: | ---: | ---: |",
             Enum.join(Enum.sort(rows), "\n"),
             ""
           ],
@@ -124,7 +125,7 @@ defmodule Mix.Tasks.ReductionBounds.Assess do
         report.decision,
         "",
         Enum.join(runs, "\n"),
-        "Residuals exclude preparation/admission waits and are not isolated startup measurements. Sums overlap and are not suite-time partitions. Missing policy is unknown; an uncached report alone does not prove a cacheable cold miss. A complete event review does not mean a passing benchmark or justify either backend change.",
+        "Residuals exclude preparation/admission waits and are not isolated startup measurements. Multi-module parallel requests have no additive residual, even when their module-time sum is below call time. Legacy events without schedule metadata retain the earlier arithmetic diagnostic. Sums overlap and are not suite-time partitions. Missing policy is unknown; an uncached report alone does not prove a cacheable cold miss. A complete event review does not mean a passing benchmark or justify a backend change.",
         ""
       ],
       "\n"

@@ -24,12 +24,22 @@ not depend on private tactic-generated match helpers.
 
 ## Finalization and auditing
 
-The boundary resolves every import before calculating versioned keys over each
-complete module input, original source locations, effective Lean options, and
-ordered dependency identities. A changed prerequisite invalidates its consumers.
-Unknown external compiled imports disable caching for their consumers and
-dependents. Lynx separately partitions artifacts by Lean version, compiled runtime
-hashes, and options, and publishes successful artifacts atomically.
+The boundary resolves every import before `ProofCache` calculates internal,
+versioned dependency fingerprints over complete module inputs, original source
+locations, effective Lean options, and ordered dependencies. These internal
+`cache_key` fields control eligibility and preparation coordination; they are not
+sent as persistent keys to Lynx. `Runner` removes them before sending the request,
+preserving source-block fingerprints in the rendered source. Lynx computes the
+actual artifact keys from the final request and dependency keys, partitions by
+Lean version, compiled runtime hashes and options, and publishes successful
+artifacts atomically. Changed prerequisites invalidate reuse. Unknown external
+compiled imports disable caching for their consumers and dependents.
+
+`Translation` keeps proof blocks separate from Lynx's Core translation state.
+`Runner` renders them as source modules with explicit public imports, preserves
+diagnostic origins, and appends an axiom audit. A direct source-module input is
+also audited. Production APIs and proof helpers use `Verification.verify!`; an
+internal assembled input must not be passed directly to `Lynx.Commands.verify!`.
 
 Each shared module and generated target is audited for transitive axiom
 requirements. Existing final-theorem audits and source/callee replay checks
@@ -61,18 +71,27 @@ runner pool. Different OS processes may duplicate compilation; atomic artifact
 publication preserves correctness. Regression tests exercise both concurrent
 callers in one VM and publication from independent VMs.
 
-The runner processes modules sequentially inside one request. This stage reuses
-checked dependency closures and coalesces overlapping cold work. It does not
-change test concurrency defaults. A separate global verification job budget
-now limits concurrent runner calls after preparation coordination.
+The pinned Lynx runner verifies independent modules in parallel after their
+imports have verified, while returning reports in input order. Preparation
+coordination is separate: it coalesces overlapping requests before admission,
+rather than scheduling individual ready modules.
+
+The adapter partitions a verification callback into consecutive groups with the
+same cache eligibility. Each group with ready modules uses a fresh runner process; fully blocked groups launch none. For
+`cache: :shared`, cached theories and uncached consumers therefore use separate
+requests. Checked compiled artifacts pass between groups through a temporary
+directory in the child process's `LEAN_PATH`; the parent environment is unchanged
+and the directory is removed after the callback. All groups retain the same
+admission slot and caller deadline. Empty input launches no runner. There is no
+integrated reusable session or scheduler across requests.
 
 ## Controls and measurements
 
 The default is named shared modules with shared and target caching enabled.
 Use `REDUCTION_BOUNDS_PROOF_CACHE=shared` to cache only common theories,
 `REDUCTION_BOUNDS_PROOF_CACHE=off` to recheck every module, or
-`REDUCTION_BOUNDS_PROOF_MODE=embedded` to assemble the same sources into the
-original postlude representation. Bypassed requests carry no persistent keys
+`REDUCTION_BOUNDS_PROOF_MODE=embedded` to concatenate the same proof sources into
+one source module using the current protocol. Bypassed requests carry no internal keys
 and do not acquire preparation leases. Focused cache tests explicitly exercise
 all modes, independently of these environment defaults.
 

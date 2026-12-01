@@ -1981,8 +1981,12 @@ proof dependencies are audited against the existing axiom allowlist.
 
 Constructors return `lean_status: :not_checked`; constructing a proof does
 not execute Lean. To run the checks, pass the generated proof through
-`ProofInput.protocol_cost_postludes/1`, assemble it with `ProofInput`, and
-run `Lynx.Commands.verify!/2`, as demonstrated by the proof test.
+`ProofInput.protocol_cost_postludes/1`, construct a
+ReductionBounds.Translation with those postludes, and run
+ReductionBounds.Verification.verify!/1, as demonstrated by the proof test.
+The verification boundary performs the protocol conversion, cache-policy
+handling and axiom audit; its internal assembled files are not direct inputs
+to `Lynx.Commands.verify!`.
 
 Reproduce the tests with:
 
@@ -2108,8 +2112,7 @@ result.completion.active_event_bound
 #=> 139
 {:ok, postludes} = ReductionBounds.ProofInput.port_completion_postludes(proof)
 translation = ReductionBounds.Translation.new(postludes: postludes)
-project = Path.join(Mix.Project.deps_paths()[:lynx], "Lean")
-reports = Lynx.Commands.verify!(project, ReductionBounds.ProofInput.assemble(translation))
+reports = ReductionBounds.Verification.verify!(translation)
 ```
 
 `PortCompletion.check_trace/4` and the proof builder retain `lean_status:

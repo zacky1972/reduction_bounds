@@ -102,8 +102,7 @@ defmodule ReductionBounds.Benchmark do
       incomplete_requests: Enum.count(events, &(&1["event"] == "started")) - terminal,
       assembly_ms: Enum.sum(Enum.map(completed, & &1["assembly_ms"])),
       runner_wall_ms_sum: Enum.sum(Enum.map(completed, & &1["runner_wall_ms"])),
-      runner_non_module_wall_ms_sum:
-        Enum.sum(Enum.map(completed, & &1["runner_non_module_wall_ms"])),
+      runner_non_module_wall_ms_sum: residual_time(completed),
       coordination_wall_ms_sum: coordination_time(completed),
       job_queue_ms_sum: if(job_data?, do: Enum.sum(Enum.map(jobs, & &1["queue_ms"]))),
       runner_calls_started: if(job_data?, do: length(jobs)),
@@ -122,6 +121,11 @@ defmodule ReductionBounds.Benchmark do
       optimization_evidence: Opportunities.summarize(events),
       theorem_timings_available: Enum.any?(reports, &(&1["theorems"] != []))
     }
+  end
+
+  defp residual_time(completed) do
+    times = Enum.map(completed, & &1["runner_non_module_wall_ms"])
+    if Enum.all?(times, &is_number/1), do: Enum.sum(times)
   end
 
   defp optional_job_time(completed) do
@@ -306,16 +310,11 @@ defmodule ReductionBounds.Benchmark do
         preparation: "coalesced by finalized dependency keys and compiled runtime context",
         untracked_external_imports: "uncached with dependents"
       },
-      runner_backend: %{
-        request_mode: "one_shot",
-        module_schedule: "dependency_ordered_sequential",
-        shared_preparation: "coalesced_dependency_closure",
-        reusable_session_api: "not integrated"
-      },
+      runner_backend: ReductionBounds.Runner.backend(),
       timing_scope:
         "preparation is an isolated Mix build; existing dependency Lean build artifacts may be reused",
       overhead_scope:
-        "runner non-module wall time includes preparation/admission waiting, Lake/process startup, imports, artifact loading, protocol and teardown; job.runner_call_wall_ms excludes preparation/admission waiting",
+        "multi-module parallel requests have no non-module residual; job.runner_call_wall_ms excludes preparation/admission waiting; module durations can overlap and empty probes launch no runner",
       memory_scope:
         "100 ms samples of summed process-tree RSS; shared pages may be counted more than once; null if unavailable",
       aggregation_scope:

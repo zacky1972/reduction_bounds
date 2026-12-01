@@ -3,7 +3,10 @@
 All production verification goes through one per-VM job budget. The default is
 **2 admitted jobs** (provisional and not a measured optimum), independent of ExUnit's `max_cases` and each API call's
 `max_concurrency`. Audited independent tests run asynchronously; global-state
-and independent-VM cases retain serialization. The backend remains one-shot.
+and independent-VM cases retain serialization. One admitted callback may start
+several runner processes sequentially for different cache-policy groups. Each
+Lynx request can verify ready independent modules in parallel; these modules do
+not acquire additional VM job slots. No reusable runner session is integrated.
 
 Set the limit before starting the application:
 
@@ -96,8 +99,9 @@ request aggregates; their native test timings are still recorded.
 A timed-out request can have a start without a completion event. Exceptions can
 also finish a request without a normal module report.
 
-`runner_started` counts observed calls entering the supported Lynx verification
-API, including empty probes. `peak_active_jobs` is the largest admitted slot count
+`runner_started` counts admitted verification callbacks, including empty probes.
+It is not a process-launch count: empty inputs start no runner and mixed cache
+policies may start several sequential processes. `peak_active_jobs` is the largest admitted slot count
 observed at those calls, not a count of every descendant OS process. Aggregate
 queue durations cover admitted requests; cancelled waiting time can be absent.
 Supervised dispatch overhead is included in runner-call wall time. These fields
@@ -140,7 +144,8 @@ See [controlled job-budget calibration](job_calibration.md) for a sequential
 cold/warm full-suite comparison of job limits on the target machine.
 
 The [conditional optimization review](runner_optimization_review.md) separates
-actual-call residuals from waiting and keeps runner reuse and cold scheduling
+additive residuals from waiting, marks parallel multi-module residuals unavailable,
+and keeps runner reuse and additional scheduling across requests
 subject to controlled evidence and a supported upstream API.
 
 See the [retained defaults and reference Mac calibration](verification_defaults.md) for

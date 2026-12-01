@@ -73,6 +73,43 @@ defmodule ReductionBounds.OptimizationEvidenceTest do
     assert summary.request_groups["empty_probe"].paired_runner_non_module_wall_ms_sum == 0
   end
 
+  test "parallel module durations are not additive overhead or inconsistent timing" do
+    reports = [
+      report("ReductionBounds.Proofs.Size", true, true, 40),
+      report("Erlang.postlude", true, true, 40)
+    ]
+
+    events =
+      for call <- [60, 100] do
+        Map.merge(completed(reports, call), %{
+          "module_schedule" => ReductionBounds.Runner.backend().module_schedule,
+          "runner_non_module_wall_ms" => nil
+        })
+      end
+
+    summary = Benchmark.summarize(events)
+    stats = summary.optimization_evidence.request_groups["fully_cached"]
+    assert stats.runner_call_wall_ms_sum == 160
+    assert stats.parallel_timing_requests == 2
+    assert stats.inconsistent_timing_requests == 0
+    assert stats.paired_requests == 0
+    assert stats.paired_module_wall_ms_sum == nil
+    assert stats.paired_runner_non_module_wall_ms_sum == nil
+    assert summary.runner_non_module_wall_ms_sum == nil
+    assert length(summary.module_reports) == 4
+  end
+
+  test "single-module parallel-capable requests retain an additive timing pair" do
+    event =
+      completed([report("Erlang.postlude", true, true, 5)], 20)
+      |> Map.put("module_schedule", ReductionBounds.Runner.backend().module_schedule)
+
+    stats = Opportunities.summarize([event]).request_groups["fully_cached"]
+    assert stats.parallel_timing_requests == 0
+    assert stats.paired_requests == 1
+    assert stats.paired_runner_non_module_wall_ms_sum == 15
+  end
+
   @tag :tmp_dir
   test "assesses relocated artifacts without modifying the benchmark or running Lean", %{
     tmp_dir: dir

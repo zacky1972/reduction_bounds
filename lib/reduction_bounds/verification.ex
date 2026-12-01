@@ -157,8 +157,9 @@ defmodule ReductionBounds.Verification do
         runner_wall_ms: runner_ms,
         coordination: coordination,
         job: job,
+        module_schedule: ReductionBounds.Runner.backend().module_schedule,
         module_wall_ms: module_ms,
-        runner_non_module_wall_ms: max(0, runner_ms - module_ms),
+        runner_non_module_wall_ms: if(length(reports) <= 1, do: max(0, runner_ms - module_ms)),
         reports:
           Enum.map(reports, fn report ->
             report

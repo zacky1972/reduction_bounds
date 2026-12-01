@@ -24,14 +24,14 @@ defmodule ReductionBounds.Benchmark.Opportunities do
       },
       interpretation: %{
         runner_residual:
-          "call time minus paired module reports; excludes preparation/admission waiting, not isolated startup",
+          "call time minus paired module reports where additive; unavailable for multi-module parallel requests; not isolated startup",
         shared_misses:
           "cacheable misses in accepted requests only; module time includes imports/rendering/auditing/publication",
         cold_dag:
-          "no dependency critical path, ready-frontier timing or scheduler benefit is measured",
+          "Lynx supports dependency-ready module parallelism; no critical path, ready-frontier timing or speedup is measured here",
         throughput: "concurrent request sums overlap; use ordinary command wall time",
         decision:
-          "runner reuse and cold DAG scheduling remain conditional; no backend or default is selected"
+          "runner reuse and additional scheduling across requests require new evidence; no backend or default is selected"
       }
     }
   end
@@ -73,6 +73,7 @@ defmodule ReductionBounds.Benchmark.Opportunities do
       paired_runner_non_module_wall_ms_sum:
         sum_available(Enum.map(valid, fn {call, modules} -> call - modules end)),
       missing_timing_requests: Enum.count(pairs, &(&1 == :missing)),
+      parallel_timing_requests: Enum.count(pairs, &(&1 == :parallel)),
       inconsistent_timing_requests: Enum.count(pairs, &(&1 == :inconsistent))
     }
   end
@@ -90,7 +91,12 @@ defmodule ReductionBounds.Benchmark.Opportunities do
 
     if is_number(call) and Enum.all?(times, &(is_number(&1) and &1 >= 0)) do
       modules = Enum.sum(times)
-      if call >= modules, do: {:ok, call, modules}, else: :inconsistent
+
+      cond do
+        event["module_schedule"] == "dependency_ready_parallel" and length(times) > 1 -> :parallel
+        call >= modules -> {:ok, call, modules}
+        true -> :inconsistent
+      end
     else
       :missing
     end

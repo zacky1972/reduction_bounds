@@ -85,10 +85,14 @@ unavailable rather than becoming zero. CPU 100% represents one core; RSS may
 count shared pages repeatedly. Request duration and waiting sums overlap and
 must not be added as a partition of suite wall time.
 
-`runner_non_module_wall_ms` includes preparation/admission waiting as well as
-runner-related overhead. Use `job.runner_call_wall_ms` to isolate the runner call
-from those waits. That call still includes import/artifact loading, protocol and
-teardown costs: its non-module remainder is not a pure startup measurement.
+Use `job.runner_call_wall_ms` to exclude preparation/admission waits. The call
+still includes import/artifact loading, protocol and teardown. Module durations
+may overlap under the current Lynx backend; multi-module requests therefore have
+`runner_non_module_wall_ms: null` and no paired residual. Historical additive
+residuals, and current zero/single-module residuals, are not pure startup
+measurements. Backend revisions and scheduling metadata must match before
+comparing throughput; the older reference measurements do not calibrate the
+new parallel module schedule.
 
 One trial is exploratory. A successful comparison can support an initial
 machine-specific profile with that limitation stated. Repeat promising

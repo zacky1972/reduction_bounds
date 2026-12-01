@@ -77,6 +77,7 @@ defmodule ReductionBounds.VerificationTest do
     assert started["context"]["module"] == inspect(__MODULE__)
     assert job_started["context"] == started["context"]
     assert completed["event"] == "completed"
+    assert completed["module_schedule"] == "dependency_ready_parallel"
     assert completed["id"] == started["id"]
     assert completed["runner_wall_ms"] >= completed["module_wall_ms"]
     assert completed["reports"] |> hd() |> Map.fetch!("cached") == false
