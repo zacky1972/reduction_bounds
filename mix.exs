@@ -1,7 +1,7 @@
 defmodule ReductionBounds.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @source_url "https://github.com/zacky1972/reduction_bounds"
 
   def project do
@@ -132,7 +132,7 @@ defmodule ReductionBounds.MixProject do
 
   def package do
     [
-      files: ~w(lib priv/lean/reduction_bounds mix.exs README.md LICENSE.md CHANGELOG.md),
+      files: ~w(lib priv/lean/reduction_bounds docs mix.exs README.md LICENSE.md CHANGELOG.md),
       licenses: ["Apache-2.0"],
       links: %{"GitHub" => @source_url}
     ]

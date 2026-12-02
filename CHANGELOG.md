@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.0
+
+- Ship the guides and their supporting files so links from the Hex package
+  README and HexDocs file previews resolve inside the package.
+
 ## v0.1.0
 
 Initial experimental Hex release.

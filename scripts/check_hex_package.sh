@@ -6,11 +6,19 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
 if [[ ${1:-} == --published ]]; then
-  dependency='{:reduction_bounds, "~> 0.1.0"}'
+  dependency='{:reduction_bounds, "== 0.2.0"}'
 else
   mix hex.build --unpack --output "$work_dir/package"
   test -n "$(find "$work_dir/package/priv/lean/reduction_bounds" -name '*.lean' -print -quit)"
   test -f "$work_dir/package/LICENSE.md"
+  # Hex renders relative README links against the files in the package.
+  # HexDocs also links to the package preview for each guide's source.
+  while IFS= read -r -d '' file; do
+    if [[ ! -f "$work_dir/package/$file" ]]; then
+      printf 'Missing documentation file in Hex package: %s\n' "$file" >&2
+      exit 1
+    fi
+  done < <(git ls-files -z -- README.md docs)
   dependency='{:reduction_bounds, path: "../package"}'
 fi
 

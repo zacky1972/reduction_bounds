@@ -14,7 +14,7 @@ Lean's toolchain manager, and ensure `lean` and `lake` are on `PATH`.
 Add the Hex package to `deps/0` in your project's `mix.exs`:
 
 ```elixir
-{:reduction_bounds, "~> 0.1.0"}
+{:reduction_bounds, "~> 0.2.0"}
 ```
 
 From your project's root, fetch dependencies and install the exact Lean
@@ -31,28 +31,28 @@ mix compile
 
 Set `ELAN_TOOLCHAIN` from that file in each shell used for building or
 proof checking, unless your project has a matching `lean-toolchain` file.
-See [toolchain maintenance](docs/toolchains.md) for Elan and Lynx updates
+See [toolchain maintenance](https://reduction-bounds.hexdocs.pm/0.2.0/toolchains.html) for Elan and Lynx updates
 and instructions for working in this repository.
 
 Verify proofs from within the consuming Mix project. See
-[toolchain compatibility](docs/toolchains.md#release-compatibility) for the
-release check configuration. The 0.1 series is experimental, and future
+[toolchain compatibility](https://reduction-bounds.hexdocs.pm/0.2.0/toolchains.html#release-compatibility) for the
+release check configuration. The 0.2 series is experimental, and future
 minor releases may change APIs and proof models.
 
 ## Getting started and Case Studies
 
-Follow [Getting Started](docs/getting_started.md) to install the toolchain,
+Follow [Getting Started](https://reduction-bounds.hexdocs.pm/0.2.0/getting_started.html) to install the toolchain,
 check your first bound, and read the result's proof scope.
 
-The [Case Studies](docs/case_studies.md) provide compiled-source and IEx routes
+The [Case Studies](https://reduction-bounds.hexdocs.pm/0.2.0/case_studies.html) provide compiled-source and IEx routes
 for constants, branches, recursion, list traversal and conditional reversal,
 integer sizes and contract reuse, CRC/variance kernels, maps, periodic rules,
-ring buffers, Port and RPC workflows. The [examples index](docs/examples.md)
+ring buffers, Port and RPC workflows. The [examples index](https://reduction-bounds.hexdocs.pm/0.2.0/examples.html)
 links to detailed API guides.
 
-The [proof reference](docs/proof.md) explains the checked theorems,
+The [proof reference](https://reduction-bounds.hexdocs.pm/0.2.0/proof.html) explains the checked theorems,
 assumptions, and reproduction commands. Future directions are in the
-[roadmap](docs/roadmap.md).
+[roadmap](https://reduction-bounds.hexdocs.pm/0.2.0/roadmap.html).
 
 ## Limitations
 
@@ -66,7 +66,7 @@ assumptions, and reproduction commands. Future directions are in the
 - Paths that use Lynx translation are subject to its supported constructs
   and dependency-cycle checks. Translating `Enum.map/2` can encounter a
   cyclic module dependency even when intended inputs are lists. See the
-  [verification guide](docs/examples/verification.md#translation-limitations).
+  [verification guide](https://reduction-bounds.hexdocs.pm/0.2.0/verification.html#translation-limitations).
 - A successful result applies to its mathematical model under the reported
   input and callee conditions. Contract labels such as `:jit` do not prove
   runtime applicability. Concrete reduction accounting, wall-clock timing,

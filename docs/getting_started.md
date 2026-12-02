@@ -20,7 +20,7 @@ For a new application, first run `mix new bounds_demo` and `cd bounds_demo`.
 Add this entry to `deps/0` in your application's `mix.exs`:
 
 ```elixir
-{:reduction_bounds, "~> 0.1.0"}
+{:reduction_bounds, "~> 0.2.0"}
 ```
 
 Then, from that application's root:
