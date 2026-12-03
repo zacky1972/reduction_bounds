@@ -102,6 +102,7 @@ defmodule ReductionBounds.NormalizeTest do
            } = Normalize.normalize(program(original))
   end
 
+  @tag :integration
   test "Lean rejects a certificate missing the required fact", %{fixture: module, beam: beam} do
     assert %{certificates: [certificate]} =
              Normalize.normalize(fixture_program(module, :read_checked, beam))
@@ -110,6 +111,7 @@ defmodule ReductionBounds.NormalizeTest do
              verify(ProofInput.certificate_source([%{certificate | facts: []}]))
   end
 
+  @tag :integration
   test "Lean rejects a fabricated field fact at an unchecked read", %{fixture: module, beam: beam} do
     {source, %{parameters: [input]} = program} = fixture_source(module, :read_unchecked, beam)
     %{program: normalized, certificates: [_]} = Normalize.normalize(program, [{input, "balance"}])
@@ -122,6 +124,7 @@ defmodule ReductionBounds.NormalizeTest do
     assert Enum.any?(diagnostics, &(&1.severity == :error and &1.message =~ ~s(key := "balance")))
   end
 
+  @tag :integration
   test "Lean rejects a decoded expression that differs from the extracted Core", %{
     fixture: module,
     beam: beam

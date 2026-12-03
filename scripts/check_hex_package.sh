@@ -6,7 +6,7 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
 if [[ ${1:-} == --published ]]; then
-  dependency='{:reduction_bounds, "== 0.2.0"}'
+  dependency='{:reduction_bounds, "== 0.3.0"}'
 else
   mix hex.build --unpack --output "$work_dir/package"
   test -n "$(find "$work_dir/package/priv/lean/reduction_bounds" -name '*.lean' -print -quit)"

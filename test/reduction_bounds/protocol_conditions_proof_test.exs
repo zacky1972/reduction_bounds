@@ -91,6 +91,8 @@ end
 defmodule ReductionBounds.ProtocolConditionsProofTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration
+
   alias ReductionBounds.ProtocolConditionsProof
   import ReductionBounds.ProtocolConditionsProofSupport
 
@@ -154,6 +156,8 @@ defmodule ReductionBounds.ProtocolConditionsProofScenarioTest do
         {scenario, _names} <- ReductionBounds.ProtocolConditionsProofSupport.scenarios(),
         do: %{scenario: scenario}
       )
+
+  @moduletag :integration
 
   alias ReductionBounds.ProtocolConditionsProof
   import ReductionBounds.ProtocolConditionsProofSupport

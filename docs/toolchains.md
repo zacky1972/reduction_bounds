@@ -45,6 +45,9 @@ mix compile
 mix test
 ```
 
+When working in the ReductionBounds repository itself, use `mix test.all`
+instead to run all three test categories.
+
 Review and commit the resulting `mix.lock` changes after checking
 compatibility with your project. Installing a newer Lean toolchain alone
 does not update Lynx or verify compatibility with ReductionBounds.

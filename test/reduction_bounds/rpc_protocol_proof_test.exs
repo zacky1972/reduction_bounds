@@ -9,6 +9,7 @@ defmodule ReductionBounds.RpcProtocolProofTest do
   @success ~w(prepare send_request request_arrived receive_request handle_request send_reply
     reply_arrived receive_reply process_reply)a
 
+  @tag :integration
   test "Lean checks canonical plain and monitored models and supported outcomes" do
     for {options, names, outcome} <- [
           {[], [], :pending},
@@ -37,6 +38,7 @@ defmodule ReductionBounds.RpcProtocolProofTest do
     end
   end
 
+  @tag :integration
   test "Lean rejects changed tokens, outcomes and canonical protocol declarations" do
     {_candidate, proof} = input(7, [], @success)
 
@@ -68,6 +70,7 @@ defmodule ReductionBounds.RpcProtocolProofTest do
     assert Enum.any?(reports(%{monitored | source: changed}), &(&1.status == :error))
   end
 
+  @tag :integration
   test "named artifacts are reused across requests and embedded proofs remain checked" do
     {_, first} = input(1001, [], [:prepare])
     assert_ok(reports(first))

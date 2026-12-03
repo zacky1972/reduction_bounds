@@ -2,6 +2,8 @@ defmodule ReductionBounds.ProofPreparationIntegrationTest do
   use ExUnit.Case, async: true
   @moduletag timeout: 300_000
 
+  @moduletag :integration
+
   alias ReductionBounds.{ProofCache, ProofInput, Verification}
 
   test "concurrent distinct targets compile a cold shared closure once" do

@@ -2,6 +2,8 @@ defmodule ReductionBounds.PortCompletionProofTest do
   use ExUnit.Case, async: true
   @moduletag timeout: 300_000
 
+  @moduletag :integration
+
   alias ReductionBounds.{
     PortCompletionProof,
     PortProtocol,

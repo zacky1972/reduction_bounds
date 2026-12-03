@@ -134,6 +134,8 @@ defmodule ReductionBounds.ProofCacheTest do
     parameterize:
       for(scenario <- ReductionBounds.ProofCacheSupport.scenarios(), do: %{scenario: scenario})
 
+  @moduletag :integration
+
   @moduletag timeout: 300_000
 
   setup context do

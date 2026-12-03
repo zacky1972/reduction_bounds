@@ -11,7 +11,7 @@ not acquire additional VM job slots. No reusable runner session is integrated.
 Set the limit before starting the application:
 
 ```sh
-REDUCTION_BOUNDS_LEAN_JOBS=2 mix test --seed 0 --max-cases 24
+REDUCTION_BOUNDS_LEAN_JOBS=2 mix test.all --seed 0 --max-cases 24
 ```
 
 Alternatively set `config :reduction_bounds, :lean_jobs, 2`. The environment
@@ -66,10 +66,10 @@ or cache is deleted. For an existing build/cache, enable the event stream direct
 
 ```sh
 REDUCTION_BOUNDS_BENCH_EVENTS=/absolute/path/events.jsonl \
-  REDUCTION_BOUNDS_LEAN_JOBS=2 mix test --seed 0 --max-cases 24
+  REDUCTION_BOUNDS_LEAN_JOBS=2 mix test.all --seed 0 --max-cases 24
 ```
 
-Choose a new event filename per run: event streams append. Direct `mix test`
+Choose a new event filename per run: event streams append. Direct `mix test.all`
 produces events without the command-level CPU/memory report. The benchmark task
 also produces a summary. `--slowest` and `--trace` remain separate diagnostic
 tools; neither is enabled by the profiling formatter.

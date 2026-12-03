@@ -1,4 +1,4 @@
-ExUnit.start()
+ExUnit.start(exclude: [:lean, :integration])
 Code.require_file("support/mailbox_support.ex", __DIR__)
 
 defmodule ReductionBounds.TestFixtures do

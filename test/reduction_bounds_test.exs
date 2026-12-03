@@ -8,6 +8,7 @@ defmodule ReductionBoundsTest do
   alias ReductionBoundsTest.Fixture
 
   @tag :tmp_dir
+  @tag :integration
   test "verifies each distinct target once in first-occurrence order", %{tmp_dir: directory} do
     compile_fixture(directory)
     identity = {Fixture, :identity, 1}
@@ -25,6 +26,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :tmp_dir
+  @tag :integration
   test "a translation error does not prevent verification of another target", %{
     tmp_dir: directory
   } do
@@ -46,6 +48,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :tmp_dir
+  @tag :integration
   test "reports a Lean error for the affected target", %{tmp_dir: directory} do
     compile_fixture(directory)
     identity = {Fixture, :identity, 1}
@@ -91,6 +94,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :tmp_dir
+  @tag :integration
   test "keeps each target when its verification times out", %{tmp_dir: directory} do
     compile_fixture(directory)
     identity = {Fixture, :identity, 1}
@@ -103,6 +107,7 @@ defmodule ReductionBoundsTest do
              )
   end
 
+  @tag :integration
   test "verifies a module compiled only in memory from its BEAM binary" do
     beam = compile_fixture_in_memory()
     target = {Fixture, :identity, 1}
@@ -117,6 +122,7 @@ defmodule ReductionBoundsTest do
     assert :code.which(Fixture) == []
   end
 
+  @tag :integration
   test "verifies inline Lean against a recursive in-memory function" do
     beam = compile_fixture_in_memory()
     target = {Fixture, :sum, 1}
@@ -155,6 +161,7 @@ defmodule ReductionBoundsTest do
              )
   end
 
+  @tag :integration
   test "infers and verifies a symbolic bound for integer list search" do
     beam = compile_fixture_in_memory()
     on_exit(&unload_fixture/0)
@@ -183,6 +190,7 @@ defmodule ReductionBoundsTest do
              ReductionBounds.infer_search_bound({Fixture, :no_progress, 2}, beam_binaries: [beam])
   end
 
+  @tag :integration
   test "reuses traversal rules for search and non-tail-recursive length" do
     beam = compile_fixture_in_memory()
     on_exit(&unload_fixture/0)
@@ -229,6 +237,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :case_study
+  @tag :integration
   test "checks symbolic bounds for the built-in lists membership function" do
     target = {:lists, :member, 2}
 
@@ -257,6 +266,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :case_study
+  @tag :integration
   test "checks symbolic bounds for the built-in reversal with an accumulator" do
     target = {:lists, :reverse, 2}
 
@@ -282,6 +292,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :case_study
+  @tag :integration
   test "composes bounds for static calls, bindings, and Boolean branches" do
     beam = compile_fixture_in_memory()
     on_exit(&unload_fixture/0)
@@ -336,6 +347,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :case_study
+  @tag :integration
   test "checks the symbolic bound for one circular buffer insertion" do
     assert {:ok, bound} = ReductionBounds.infer_circular_buffer_bound()
 
@@ -370,6 +382,7 @@ defmodule ReductionBoundsTest do
   end
 
   @tag :case_study
+  @tag :integration
   test "checks the symbolic cost and rotation count of consecutive insertions" do
     assert {:ok, bound} = ReductionBounds.infer_circular_buffer_sequence_bound()
 
@@ -438,6 +451,7 @@ defmodule ReductionBoundsTest do
     end
   end
 
+  @tag :integration
   test "checks input contracts for traversals and reuses a theorem in a local wrapper" do
     beam = compile_fixture_in_memory()
     on_exit(&unload_fixture/0)

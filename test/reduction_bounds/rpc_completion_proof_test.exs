@@ -8,6 +8,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
 
   defp progress, do: [:client_progress, :request_progress, :server_progress, :response_progress]
 
+  @tag :integration
   test "Lean proves successful completion and active bounds without any cost profile" do
     {:ok, c, proof} =
       RpcCompletionProof.build(profile(), [], success(),
@@ -21,6 +22,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     assert c.lean_status == :not_checked
   end
 
+  @tag :integration
   test "Lean connects completion moves to mailbox search, retained messages and terminal outcomes" do
     down = {:tuple5, {:atom, "DOWN"}, {:ref, 9}, {:atom, "process"}, {:pid, 2}, {:atom, "gone"}}
 
@@ -42,6 +44,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     end
   end
 
+  @tag :integration
   test "cost safety remains verifiable without progress and a stalled execution cannot finish" do
     {:ok, c, proof} = RpcCompletionProof.build_with_cost(cost_profile(), [], sent())
     assert c.completion.status == :insufficient_assumptions
@@ -50,6 +53,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     refute proof.source =~ "theorem suppliedConditionalCompletion"
   end
 
+  @tag :integration
   test "a replayed handler proof does not supply response progress" do
     alias ReductionBounds.{CostContract, IntegerCostBound, IntegerSize, RpcServerContract}
     alias ReductionBounds.Fixtures.IntegerCostPrograms, as: Fixture
@@ -86,6 +90,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     assert_ok(reports(proof, cost: true, handler: :replay))
   end
 
+  @tag :integration
   test "Lean rejects altered action budgets, semantic agreement and missing progress premises" do
     {:ok, _, proof} = RpcCompletionProof.build(profile(), [], success(), progress: progress())
 
@@ -104,6 +109,7 @@ defmodule ReductionBounds.RpcCompletionProofTest do
     end
   end
 
+  @tag :integration
   test "named reuse, embedded verification and dependency invalidation preserve the same obligations" do
     {:ok, _, proof} = RpcCompletionProof.build(profile(), [], sent(), progress: progress())
     first = reports(proof)

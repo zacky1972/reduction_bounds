@@ -109,6 +109,7 @@ defmodule ReductionBounds.ContractWorkflowTest do
     %{beams: ReductionBounds.TestFixtures.integer_cost_beams()}
   end
 
+  @tag :integration
   test "call contracts remain visible in the public transfer report", %{beams: beams} do
     source = contract(:source, 2)
     destination = contract(:destination, 1)
@@ -242,6 +243,7 @@ defmodule ReductionBounds.ContractWorkflowScenarioTest do
 
   defp label_scenario(context), do: ReductionBounds.TestFixtures.label_scenario(context)
 
+  @tag :integration
   test "public workflows report checked bounds and their assumptions", %{program: program} do
     ReductionBounds.ContractWorkflowSupport.assert_workflow(
       program,

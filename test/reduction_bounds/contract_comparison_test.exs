@@ -5,6 +5,7 @@ defmodule ReductionBounds.ContractComparisonTest do
 
   @moduletag timeout: 300_000
 
+  @tag :integration
   test "Lean checks monotone functions and every composed budget" do
     smaller = contract(:smaller, {:add, 1, {:max, :left, :right}})
     larger = contract(:larger, {:add, 2, {:max, :left, :right}})
@@ -32,6 +33,7 @@ defmodule ReductionBounds.ContractComparisonTest do
     assert Enum.all?(result.reports, &(&1.status == :ok))
   end
 
+  @tag :integration
   test "ordering certificates cover multiplication and structural padding" do
     examples = [
       {0, {:mul, :left, :right}},
@@ -54,12 +56,14 @@ defmodule ReductionBounds.ContractComparisonTest do
     end
   end
 
+  @tag :integration
   test "reflexive comparison and an empty budget are checked" do
     costs = contract(:same, {:add, 1, {:mul, :left, :right}})
     assert {:ok, result} = ReductionBounds.compare_cost_contracts(costs, costs, budget: 0)
     assert result.budget_values == %{smaller: 0, larger: 0}
   end
 
+  @tag :integration
   test "auxiliary callee budget items use the same declared registry" do
     a = contract(:a, 1, %{absolute: {:argument_bits, :unused}})
     b = contract(:b, 2, %{absolute: {:argument_bits, :unused}})
@@ -71,6 +75,7 @@ defmodule ReductionBounds.ContractComparisonTest do
     assert :absolute in result.operations
   end
 
+  @tag :integration
   test "a contract label is not runtime evidence or evidence of equality" do
     a = contract(:jit, 1)
     b = contract(:interpreter, 2)
@@ -81,6 +86,7 @@ defmodule ReductionBounds.ContractComparisonTest do
              ReductionBounds.compare_cost_contracts(contract(:same, 2), contract(:same, 1))
   end
 
+  @tag :integration
   test "an ordering does not authorize its reverse" do
     a = contract(:a, 1)
     b = contract(:b, 2)
@@ -143,6 +149,7 @@ defmodule ReductionBounds.ContractComparisonTest do
     end
   end
 
+  @tag :integration
   test "Lean rejects changed functions or forged ordering certificates" do
     a = contract(:a, 1)
     b = contract(:b, 2)
@@ -158,6 +165,7 @@ defmodule ReductionBounds.ContractComparisonTest do
     end
   end
 
+  @tag :integration
   test "Lean checks supplied budget evaluations rather than trusting Elixir values" do
     a = contract(:a, {:add, 1, {:mul, :left, :right}})
     b = contract(:b, {:add, 2, {:mul, :left, :right}})

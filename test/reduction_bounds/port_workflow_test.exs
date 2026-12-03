@@ -32,6 +32,7 @@ defmodule ReductionBounds.PortWorkflowTest do
       ] do
     @names names
     @outcome outcome
+    @tag :integration
     test "public model workflow verifies #{label} and reports its exact scope" do
       assert {:ok, result} =
                ReductionBounds.verify_port_model(profile(), @names,
@@ -58,6 +59,7 @@ defmodule ReductionBounds.PortWorkflowTest do
     end
   end
 
+  @tag :integration
   test "missing progress preserves the checked cost bound without a completion theorem" do
     names = [:prepare, :submit_accepted]
 
@@ -77,6 +79,7 @@ defmodule ReductionBounds.PortWorkflowTest do
     report(result)
   end
 
+  @tag :integration
   test "failure exclusion is explicit and inconsistent success retains only cost safety" do
     names = [:prepare, :submit_rejected, :return_rejection]
 
@@ -96,6 +99,7 @@ defmodule ReductionBounds.PortWorkflowTest do
     assert Enum.any?(result.diagnostics, &(&1.code == :inconsistent_completion_assumptions))
   end
 
+  @tag :integration
   test "successful completion remains a model theorem under failure exclusion" do
     names = [:prepare, :submit_accepted]
 
@@ -117,6 +121,7 @@ defmodule ReductionBounds.PortWorkflowTest do
     assert result.completion.actual_completion == :not_established
   end
 
+  @tag :integration
   test "inconsistent completion limits do not discard a checked cost bound" do
     names = [:prepare, :submit_rejected]
     opts = Keyword.put(completion(), :limits, %{rejections: 0, resumptions: 3, inspections: 8})
@@ -133,6 +138,7 @@ defmodule ReductionBounds.PortWorkflowTest do
     assert "ReductionBounds.ProtocolCost.suppliedCostSafety" in result.checked_theorems
   end
 
+  @tag :integration
   test "public source workflow separates checked correspondence from assumed helpers and completion" do
     assert {:ok, result} =
              ReductionBounds.infer_port_bound({PortClient, :request, 2}, profile(),

@@ -112,7 +112,7 @@ Run the foundation checks with:
 
 ```sh
 REDUCTION_BOUNDS_LEAN_JOBS=4 LEAN_NUM_THREADS=2 \
-  mix test test/reduction_bounds/rpc_protocol_test.exs \
+  mix test.all test/reduction_bounds/rpc_protocol_test.exs \
            test/reduction_bounds/rpc_protocol_proof_test.exs
 ```
 

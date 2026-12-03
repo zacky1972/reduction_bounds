@@ -6,6 +6,8 @@ defmodule ReductionBounds.RpcSourceProofTest do
   alias ReductionBounds.Fixtures.{RpcClient, RpcHelpers}
   import ReductionBounds.RpcCostSupport
 
+  @moduletag :integration
+
   test "Lean connects actual Core to a contracted protocol and conditional mailbox/cost certificates" do
     for f <- [:request, :reordered, :zero_timeout, :infinity_timeout] do
       {:ok, c, proof} = build(f)

@@ -207,7 +207,7 @@ defmodule ReductionBounds.Benchmark do
         run(
           "suite",
           phase(repetition),
-          ["test"] ++
+          ["test.all"] ++
             Keyword.get(opts, :suite_files, []) ++
             ["--seed", to_string(opts[:seed]), "--max-cases", to_string(opts[:max_cases])],
           env,

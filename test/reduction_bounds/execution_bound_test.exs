@@ -40,6 +40,7 @@ defmodule ReductionBounds.ExecutionBoundTest do
     %{beam: beam}
   end
 
+  @tag :integration
   test "checks the candidate bound and termination for a recursive caller", %{beam: beam} do
     callee = {Callee, :step, 1}
 
@@ -62,6 +63,7 @@ defmodule ReductionBounds.ExecutionBoundTest do
     assert apply(Fixture, :run, [3]) == 9
   end
 
+  @tag :integration
   test "checks a zero test after a static call", %{beam: beam} do
     assert {:ok, %{upper_bound: %{successor: equation}, reports: reports}} =
              ReductionBounds.infer_verified_bound({Fixture, :choose, 1},
@@ -86,6 +88,7 @@ defmodule ReductionBounds.ExecutionBoundTest do
              )
   end
 
+  @tag :integration
   test "Lean rejects a recursive call with an unchanged input", %{beam: beam} do
     assert {:error, {:verification_failed, reports}} =
              ReductionBounds.infer_verified_bound({Fixture, :nondecreasing, 1},
@@ -100,6 +103,7 @@ defmodule ReductionBounds.ExecutionBoundTest do
            )
   end
 
+  @tag :integration
   test "Lean rejects a candidate with a smaller base bound", %{beam: beam} do
     callee = {Callee, :step, 1}
     assert {:ok, _, proof} = ExecutionBound.infer({Fixture, :run, 1}, [beam], %{callee => 5})

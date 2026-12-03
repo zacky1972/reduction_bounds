@@ -21,7 +21,7 @@ for this revision.
 | Public target deadline | 60,000 ms | Public `timeout` includes assembly, preparation waiting, admission and verification; existing validation rules apply. |
 | Lean options | Empty option list unless supplied | Public `lean_options` affect elaboration and cache keys. |
 | Lean worker threads | Not set by this library | Set `LEAN_NUM_THREADS` explicitly for a controlled comparison; the benchmark examples use 2, not a new production default. |
-| ExUnit case count | Chosen by ExUnit or the caller | `mix test --max-cases N` controls test cases, not the number of Lean jobs or threads. |
+| ExUnit case count | Chosen by ExUnit or the caller | `mix test.all --max-cases N` controls test cases, not the number of Lean jobs or threads. |
 | Runner lifecycle | A fresh process for each cache-policy group with ready modules; empty input launches none | Reusable sessions and additional scheduling across requests remain conditional follow-ups. |
 | Module scheduling | Lynx verifies ready independent modules in parallel within a request | Reports retain input order; `LEAN_NUM_THREADS` controls Lean worker capacity separately from the VM job budget. |
 
@@ -68,7 +68,7 @@ jobs 2, with maximum sampled process-tree RSS rising from about 1.99 GiB to
 3.76 GiB. To remeasure the historical profile on that reference machine, use:
 
 ```sh
-REDUCTION_BOUNDS_LEAN_JOBS=4 LEAN_NUM_THREADS=2 mix test
+REDUCTION_BOUNDS_LEAN_JOBS=4 LEAN_NUM_THREADS=2 mix test.all
 ```
 
 To reproduce the test scheduling controls, also pass `--seed 0 --max-cases 24`.

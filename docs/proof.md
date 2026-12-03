@@ -27,7 +27,7 @@ upper endpoint is below the lower endpoint.
 Run the tests with:
 
 ```sh
-mix test test/reduction_bounds/integer_size_test.exs test/reduction_bounds/integer_size_proof_test.exs
+mix test.all test/reduction_bounds/integer_size_test.exs test/reduction_bounds/integer_size_proof_test.exs
 ```
 
 The proof test loads the packaged Lean definitions through Lynx,
@@ -338,7 +338,7 @@ The following commands reproduce the domain tests, Lean comparisons,
 compiled-fixture checks, and rejection of falsified results and traces:
 
 ```sh
-mix test test/reduction_bounds/integer_size_test.exs \
+mix test.all test/reduction_bounds/integer_size_test.exs \
   test/reduction_bounds/integer_size_proof_test.exs \
   test/reduction_bounds/integer_analysis_test.exs
 ```
@@ -426,7 +426,7 @@ ERTS charges, execution modes, and timing remains an external obligation.
 Run the declaration tests and the existing inference integration tests:
 
 ```sh
-mix test test/reduction_bounds/cost_contract_test.exs \
+mix test.all test/reduction_bounds/cost_contract_test.exs \
   test/reduction_bounds/integer_cost_bound_test.exs
 ```
 
@@ -522,7 +522,7 @@ universal correctness of the Elixir evaluator or a runtime implementation.
 Run the tests with:
 
 ```sh
-mix test test/reduction_bounds/cost_contract_test.exs \
+mix test.all test/reduction_bounds/cost_contract_test.exs \
   test/reduction_bounds/contract_comparison_test.exs
 ```
 
@@ -613,7 +613,7 @@ reduction accounting are outside this comparison semantics.
 Reproduce the checks with:
 
 ```sh
-mix test test/reduction_bounds/contract_comparison_test.exs \
+mix test.all test/reduction_bounds/contract_comparison_test.exs \
   test/reduction_bounds/execution_comparison_test.exs
 ```
 
@@ -745,7 +745,7 @@ existing trusted extraction and serialization boundary.
 Run the transfer and earlier comparison tests with:
 
 ```sh
-mix test test/reduction_bounds/contract_comparison_test.exs \
+mix test.all test/reduction_bounds/contract_comparison_test.exs \
   test/reduction_bounds/execution_comparison_test.exs \
   test/reduction_bounds/bound_transfer_test.exs
 ```
@@ -864,7 +864,7 @@ reductions or processor time. For full project validation, run:
 
 ```sh
 mix check
-mix test
+mix test.all
 mix docs
 ```
 
@@ -1024,7 +1024,7 @@ a recursive accumulator invariant. The fixture
 branching, CRC, caller, and recursion cases. Run:
 
 ```sh
-ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test \
+ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test.all \
   test/reduction_bounds/integer_cost_bound_test.exs
 ```
 
@@ -1074,7 +1074,7 @@ compiled results on negative, zero, and positive boundary inputs.
 Reproduce these regressions with the existing integer test files:
 
 ```sh
-ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test \
+ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test.all \
   test/reduction_bounds/integer_size_test.exs \
   test/reduction_bounds/integer_size_proof_test.exs \
   test/reduction_bounds/integer_cost_bound_test.exs
@@ -1160,7 +1160,7 @@ checks, not compiler or ERTS correctness proofs.
 Run the representative-expression cases with:
 
 ```sh
-ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test \
+ELAN_TOOLCHAIN="$(cat deps/lynx/lean-toolchain)" mix test.all \
   test/reduction_bounds/integer_cost_cases_test.exs
 ```
 
@@ -1857,7 +1857,7 @@ mix test --only case_study
 ```
 
 The six tagged tests in `test/reduction_bounds_test.exs` also run in
-`mix test`. They call the public inference functions and check the
+`mix test.all`. They call the public inference functions and check the
 returned formulas, input domains, size measures, and proof reports.
 They also exercise the actual Erlang or Elixir functions with boundary
 inputs and compare buffer contents with a FIFO list.
