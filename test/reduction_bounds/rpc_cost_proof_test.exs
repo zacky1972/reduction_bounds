@@ -12,6 +12,8 @@ defmodule ReductionBounds.RpcCostProofTest do
     Verification
   }
 
+  @moduletag :integration
+
   alias ReductionBounds.Fixtures.IntegerCostPrograms, as: Fixture
   import ReductionBounds.MailboxSupport
   import ReductionBounds.RpcCostSupport

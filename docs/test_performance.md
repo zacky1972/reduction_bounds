@@ -1,7 +1,7 @@
 # Test Performance Calibration
 
 Use the existing calibration task to choose Lean job and thread settings for
-`mix test` on your machine. This guide turns the Issue #8 workflow into a
+`mix test.all` on your machine. This guide turns the Issue #8 workflow into a
 repeatable procedure. It changes no proof, test assertion or production default.
 Run it in the ReductionBounds repository, after [Getting Started](getting_started.md).
 
@@ -12,7 +12,7 @@ Run it in the ReductionBounds repository, after [Getting Started](getting_starte
 | `REDUCTION_BOUNDS_LEAN_JOBS` | Aggregate admitted verification jobs within one BEAM VM | Positive integer before application startup; fallback is 2 |
 | `LEAN_NUM_THREADS` | Worker threads available to each Lean invocation | Positive integer in the parent environment; the library sets no default |
 | `max_concurrency` | Target concurrency inside one public API call | API option; still constrained by the per-VM budget |
-| ExUnit `--max-cases` | Concurrent asynchronous test cases | `mix test` option; not the Lean process/thread count |
+| ExUnit `--max-cases` | Concurrent asynchronous test cases | `mix test.all` option; not the Lean process/thread count |
 
 The fallback of two jobs is not imposed by Lean, Lynx, RAM or CPU core count,
 and is not a proven optimum. A reference M2 Max comparison supported an initial
@@ -169,7 +169,7 @@ starting Mix:
 
 ```sh
 REDUCTION_BOUNDS_LEAN_JOBS=4 LEAN_NUM_THREADS=2 \
-  mix test --seed 0 --max-cases 24
+  mix test.all --seed 0 --max-cases 24
 ```
 
 To retain those settings for subsequent commands in the current shell:
@@ -177,10 +177,10 @@ To retain those settings for subsequent commands in the current shell:
 ```sh
 export REDUCTION_BOUNDS_LEAN_JOBS=4
 export LEAN_NUM_THREADS=2
-mix test
+mix test.all
 ```
 
-Replace 4 and 2 with your measured choice. The second `mix test` uses ExUnit's
+Replace 4 and 2 with your measured choice. The second `mix test.all` uses ExUnit's
 ordinary seed/case settings unless supplied; it is not the controlled calibration
 command. Set the variables before `iex -S mix` too if running the
 [Case Studies](case_studies.md) interactively. Changing the job environment variable

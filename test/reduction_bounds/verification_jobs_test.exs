@@ -138,6 +138,7 @@ defmodule ReductionBounds.VerificationJobsTest do
     on_exit(fn -> Enum.each([blocker, owner, waiter], &Process.exit(&1, :kill)) end)
   end
 
+  @tag :integration
   test "public target deadlines include queueing and keep target association" do
     parent = self()
     limit = VerificationJobs.stats().limit

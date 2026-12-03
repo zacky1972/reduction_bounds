@@ -69,6 +69,8 @@ end
 defmodule ReductionBounds.BoundTransferTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration
+
   alias ReductionBounds.{BoundTransfer, CostContract, IntegerSize, ProofInput}
   alias ReductionBounds.Fixtures.IntegerCostPrograms, as: Fixture
 
@@ -366,6 +368,8 @@ defmodule ReductionBounds.BoundTransferScenarioTest do
         {name, _inputs} <- ReductionBounds.BoundTransferSupport.examples(),
         do: %{program: name}
       )
+
+  @moduletag :integration
 
   @moduletag timeout: 300_000
   setup :label_scenario

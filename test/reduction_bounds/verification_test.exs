@@ -25,6 +25,7 @@ defmodule ReductionBounds.VerificationTest do
     refute Map.has_key?(file, "cache_key")
   end
 
+  @tag :integration
   test "source module diagnostics retain the original inline proof location" do
     proof = %Lynx.Lean{
       source: "theorem invalidInline : False := by trivial",
@@ -42,6 +43,7 @@ defmodule ReductionBounds.VerificationTest do
            )
   end
 
+  @tag :integration
   test "explicit source modules cannot bypass the axiom audit" do
     file = %{
       "module" => "ExplicitProof",
@@ -58,6 +60,7 @@ defmodule ReductionBounds.VerificationTest do
   end
 
   @tag :tmp_dir
+  @tag :integration
   test "measures successful verification without changing its reports", %{tmp_dir: dir} do
     source = translation("theorem sample : True := by trivial")
     original = Verification.verify!(source)
@@ -89,6 +92,7 @@ defmodule ReductionBounds.VerificationTest do
   end
 
   @tag :tmp_dir
+  @tag :integration
   test "retains verification errors and ignores an unusable measurement destination", %{
     tmp_dir: dir
   } do

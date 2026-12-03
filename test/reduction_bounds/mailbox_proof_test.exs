@@ -5,6 +5,7 @@ defmodule ReductionBounds.MailboxProofTest do
   alias ReductionBounds.{MailboxProof, ProofInput, RpcMailboxProof, Verification}
   import ReductionBounds.MailboxSupport
 
+  @tag :integration
   test "Lean checks ordered matching, guards, retained order, cursor resumption and repeated receive counts" do
     clause = hd(spec().clauses)
     ordered = spec(clauses: [%{clause | guard: false}, clause])
@@ -20,6 +21,7 @@ defmodule ReductionBounds.MailboxProofTest do
     end
   end
 
+  @tag :integration
   test "Lean checks RPC coupling, response conditions, late arrivals and monitored outcomes" do
     down = {:tuple5, {:atom, "DOWN"}, {:ref, 9}, {:atom, "process"}, {:pid, 2}, {:atom, "gone"}}
 
@@ -36,6 +38,7 @@ defmodule ReductionBounds.MailboxProofTest do
     end
   end
 
+  @tag :integration
   test "Lean independently rejects false selected data, counters, conditions and projected RPC actions" do
     {:ok, _, proof} = RpcMailboxProof.build(profile(), [], success())
 
@@ -56,6 +59,7 @@ defmodule ReductionBounds.MailboxProofTest do
     end
   end
 
+  @tag :integration
   test "shared mailbox theories support named cache reuse and embedded verification" do
     {:ok, _, first} = RpcMailboxProof.build(profile(), [], success())
     assert_ok(reports(first, :rpc_mailbox))

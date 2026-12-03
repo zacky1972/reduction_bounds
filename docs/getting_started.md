@@ -20,7 +20,7 @@ For a new application, first run `mix new bounds_demo` and `cd bounds_demo`.
 Add this entry to `deps/0` in your application's `mix.exs`:
 
 ```elixir
-{:reduction_bounds, "~> 0.2.0"}
+{:reduction_bounds, "~> 0.3.0"}
 ```
 
 Then, from that application's root:
@@ -137,11 +137,32 @@ In the ReductionBounds checkout, reproduce a selected group first:
 mix test --only case_study --trace
 ```
 
-For the ordinary full suite:
+Choose the suite appropriate to the change:
 
 ```sh
-mix test
+mix test              # Elixir unit tests; no Lean execution within tests
+mix test.lean         # Mathematical Lean proof checks and axiom audits
+mix test.integration  # Generated proofs and Elixir–Lean interaction
+mix test.all          # Complete suite, in one ExUnit invocation
 ```
+
+Lean and integration tests carry `:lean` and `:integration` tags respectively;
+untagged tests belong to the Elixir suite. Use individual tags in mixed modules,
+and never assign both category tags to one test. Classify by responsibility,
+not by the language of the harness or the test filename. Checks comparing an
+Elixir result with Lean belong to integration tests. Mathematical theorem and
+axiom checks belong to Lean tests even when ExUnit launches the checker.
+Compiling Lynx may require Lean for any command.
+
+`mix precommit` runs the complete suite. The benchmark also uses `mix test.all`
+to preserve full-suite measurements. Historical measurements refer to the suite
+before this separation.
+
+The aliases accept normal Mix test arguments, such as a file path, `--seed`,
+`--max-cases`, and `--trace`. Their category filters use standard ExUnit filter
+semantics: inclusion filters are combined as alternatives. To select an existing
+tag across categories, use `mix test --only case_study --trace` directly rather
+than adding another `--only` filter to a category alias.
 
 For machine-specific job/thread settings, use
 [Test Performance Calibration](test_performance.md). Calibration runs multiple

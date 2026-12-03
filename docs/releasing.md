@@ -15,7 +15,7 @@ export ELAN_TOOLCHAIN="$(cat lean-toolchain)"
 lean --version
 lake --version
 mix check
-mix test
+mix test.all
 mix docs
 mix hex.publish --dry-run --yes
 scripts/check_hex_package.sh

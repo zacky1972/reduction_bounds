@@ -9,6 +9,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     %{beam: beam}
   end
 
+  @tag :integration
   test "checks size-dependent costs and source agreement for compiled arithmetic", %{beam: beam} do
     assert {:ok, result} = infer(:product, [size(-4, 4, 3)], beam)
     assert result.metric == :symbolic_size_cost
@@ -29,6 +30,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert IntegerCostBound.evaluate(result.upper_bound, charges()) > 0
   end
 
+  @tag :integration
   test "records the default operation contract without changing symbolic inference", %{beam: beam} do
     assert {:ok, result} = infer(:product, [size(-4, 4, 3)], beam)
     assert result.cost_contract.id == :symbolic_integer
@@ -42,6 +44,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert "integerCostSourceBound" in result.checked_theorems
   end
 
+  @tag :integration
   test "records a declaration without claiming a checked concrete instance", %{beam: beam} do
     functions = Map.new(CostContract.operations(), &{&1, {:add, 1, {:max, :left, :right}}})
     assert {:ok, contract} = CostContract.new(id: :jit, functions: functions)
@@ -65,6 +68,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
              infer(:product, [size(-4, 4, 3)], beam, cost_contract: contract)
   end
 
+  @tag :integration
   test "retains large CRC intermediates before masking", %{beam: beam} do
     assert {:ok, result} = infer(:crc_step, [size(0, 255, 8)], beam)
     assert result.result_size == size(0, 255, 8)
@@ -83,6 +87,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :crc_step, [x])))
   end
 
+  @tag :integration
   test "checks compiled arithmetic around signed power-of-two boundaries", %{beam: beam} do
     for width <- [1, 32, 64, 200] do
       limit = Integer.pow(2, width)
@@ -106,6 +111,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     end
   end
 
+  @tag :integration
   test "cancellation preserves the sizes and costs of large signed products", %{beam: beam} do
     value = Integer.pow(2, 200) + 1
     inputs = [IntegerSize.from_integer(-value), IntegerSize.from_integer(value)]
@@ -135,6 +141,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert budget >= 2 * multiplication.(201, 201)
   end
 
+  @tag :integration
   test "a 64-bit mask preserves wider signed intermediates and their cost items", %{beam: beam} do
     limit = Integer.pow(2, 64)
 
@@ -165,6 +172,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     end
   end
 
+  @tag :integration
   test "Lean rejects charging a large product as if its operands had zero width", %{beam: beam} do
     target = {Fixture, :cancel_products, 2}
     value = Integer.pow(2, 200) + 1
@@ -177,6 +185,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert Enum.any?(verify(%{candidate | upper_bound: wrong_budget}), &(&1.status == :error))
   end
 
+  @tag :integration
   test "checks both Boolean branch orders and unary negation", %{beam: beam} do
     assert {:ok, result} = infer(:guarded, [size(-4, 4, 3)], beam)
 
@@ -184,6 +193,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :guarded, [x])))
   end
 
+  @tag :integration
   test "uses input, result, and cost contracts for a static call", %{beam: beam} do
     contract = %{
       input_size: size(-4, 4, 3),
@@ -206,6 +216,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert result.applicability.call_contracts == result.conditions.calls
   end
 
+  @tag :integration
   test "rechecks and reuses a derived callee bound", %{beam: beam} do
     input = size(-4, 4, 3)
     assert {:ok, callee} = infer(:helper, [input], beam)
@@ -221,6 +232,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(caller.result_size, apply(Fixture, :caller, [x])))
   end
 
+  @tag :integration
   test "reuses a checked bound for a local unary call", %{beam: beam} do
     input = size(-4, 4, 3)
     assert {:ok, callee} = infer(:helper, [input], beam)
@@ -236,6 +248,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(caller.result_size, apply(Fixture, :local_caller, [x])))
   end
 
+  @tag :integration
   test "handles multiple distinct call contracts", %{beam: beam} do
     input = size(-4, 4, 3)
     assert {:ok, callee} = infer(:helper, [input], beam)
@@ -255,6 +268,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert result.result_size == absolute.result_size
   end
 
+  @tag :integration
   test "rechecks transitive callee evidence", %{beam: beam} do
     input = size(-4, 4, 3)
     assert {:ok, helper} = infer(:helper, [input], beam)
@@ -273,6 +287,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :grandcaller, [x])))
   end
 
+  @tag :integration
   test "reports an unknown contracted output and rejects a mismatched callee target", %{
     beam: beam
   } do
@@ -294,6 +309,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
              infer(:opaque, [input], beam, call_contracts: %{{:erlang, :abs, 1} => helper})
   end
 
+  @tag :integration
   test "bounds growing accumulator sizes through a complete recursive derivation", %{beam: beam} do
     assert {:ok, result} = infer(:sum, [size(0, 4, 3), IntegerSize.from_integer(0)], beam)
     assert result.result_size.lower == 0
@@ -306,6 +322,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :sum, [n, 0])))
   end
 
+  @tag :integration
   test "checks a supplied recursive invariant at every call", %{beam: beam} do
     invariant = [%IntegerSize{lower: 0, upper: 4}, size(0, 255, 8)]
 
@@ -366,6 +383,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
              infer(:sum, inputs, beam, max_nodes: 1)
   end
 
+  @tag :integration
   test "Lean rejects a wrong result, budget, source operation, or intermediate summary", %{
     beam: beam
   } do
@@ -390,6 +408,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     end
   end
 
+  @tag :integration
   test "Lean rejects hiding a false invariant from the recorded condition list", %{beam: beam} do
     assert {:ok, core} = SearchBound.core_function({Fixture, :sum, 2}, [beam])
 
@@ -407,6 +426,7 @@ defmodule ReductionBounds.IntegerCostBoundTest do
     assert Enum.any?(verify(%{candidate | conditions: conditions}), &(&1.status == :error))
   end
 
+  @tag :integration
   test "Lean rejects falsifying the callee result even when reused", %{beam: beam} do
     assert {:ok, callee} = infer(:helper, [size(-4, 4, 3)], beam)
     wrong = %{callee | result_size: IntegerSize.from_integer(0)}

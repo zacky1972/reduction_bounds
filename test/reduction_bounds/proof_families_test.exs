@@ -32,6 +32,8 @@ defmodule ReductionBounds.ProofFamiliesTest do
         do: %{scenario: scenario}
       )
 
+  @moduletag :integration
+
   alias ReductionBounds.{ProofFamilySupport, Verification}
   @moduletag timeout: 300_000
 

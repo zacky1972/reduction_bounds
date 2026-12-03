@@ -1,6 +1,8 @@
 defmodule ReductionBounds.ExecutionComparisonTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration
+
   alias ReductionBounds.{ContractComparison, CostContract, ProofInput}
 
   @moduletag timeout: 120_000

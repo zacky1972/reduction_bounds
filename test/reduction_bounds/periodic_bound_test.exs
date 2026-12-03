@@ -32,6 +32,7 @@ defmodule ReductionBounds.PeriodicBoundTest do
     %{beam: beam}
   end
 
+  @tag :integration
   test "infers the same rule as the buffer with a stride of two", %{beam: beam} do
     target = {Batcher, :enqueue_pair, 2}
     events = {:div, {:add, :initial, {:mul, :n, 2}}, :period}
@@ -63,6 +64,7 @@ defmodule ReductionBounds.PeriodicBoundTest do
     end
   end
 
+  @tag :integration
   test "checks and reports a supplied parity invariant and size measure", %{beam: beam} do
     contract = ~LEAN"""
     def periodicInvariant (period state : Nat) : Prop :=
@@ -115,6 +117,7 @@ defmodule ReductionBounds.PeriodicBoundTest do
              ReductionBounds.infer_periodic_bound(target, beam_binaries: [beam])
   end
 
+  @tag :integration
   test "rejects a contract that assumes its size proof", %{beam: beam} do
     contract = ~LEAN"""
     def periodicInvariant (_period _state : Nat) : Prop := True

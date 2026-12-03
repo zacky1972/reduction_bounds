@@ -149,7 +149,7 @@ optimization or wall-clock guarantee is established here.
 
 ```sh
 REDUCTION_BOUNDS_LEAN_JOBS=4 LEAN_NUM_THREADS=2 \
-  mix test test/reduction_bounds/mailbox_test.exs \
+  mix test.all test/reduction_bounds/mailbox_test.exs \
            test/reduction_bounds/mailbox_proof_test.exs
 ```
 

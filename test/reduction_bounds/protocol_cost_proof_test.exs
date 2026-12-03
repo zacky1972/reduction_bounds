@@ -98,6 +98,8 @@ end
 defmodule ReductionBounds.ProtocolCostProofTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration
+
   alias ReductionBounds.{Protocol, ProtocolConditions, ProtocolCost, ProtocolCostProof}
   import ReductionBounds.ProtocolCostProofSupport
 
@@ -169,6 +171,8 @@ defmodule ReductionBounds.ProtocolCostProofScenarioTest do
         {scenario, _names} <- ReductionBounds.ProtocolCostProofSupport.scenarios(),
         do: %{scenario: scenario}
       )
+
+  @moduletag :integration
 
   alias ReductionBounds.ProtocolCostProof
   import ReductionBounds.ProtocolCostProofSupport

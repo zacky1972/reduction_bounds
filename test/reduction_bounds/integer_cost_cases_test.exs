@@ -1,6 +1,8 @@
 defmodule ReductionBounds.IntegerCostCasesTest do
   use ExUnit.Case, async: true
 
+  @moduletag :integration
+
   alias ReductionBounds.{IntegerCostBound, IntegerSize, ProofInput, SearchBound}
   alias ReductionBounds.Fixtures.IntegerCostCases, as: Fixture
 

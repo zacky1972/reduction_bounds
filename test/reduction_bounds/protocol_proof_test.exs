@@ -62,6 +62,7 @@ defmodule ReductionBounds.ProtocolProofTest do
   @moduletag :protocol_model
   @moduletag timeout: 300_000
 
+  @tag :integration
   test "the checked invariant rule proves that the final state is declared" do
     {:ok, contract, events} = input([:prepare, :submit_accepted])
     {:ok, _trace, proof} = ProtocolProof.build(contract, events)
@@ -87,6 +88,7 @@ defmodule ReductionBounds.ProtocolProofTest do
              ProtocolProof.build(contract, events)
   end
 
+  @tag :integration
   test "Lean rejects altered states and altered event ownership independently" do
     {:ok, contract, events} = input([:prepare])
     {:ok, _trace, proof} = ProtocolProof.build(contract, events)
@@ -103,6 +105,7 @@ defmodule ReductionBounds.ProtocolProofTest do
     end
   end
 
+  @tag :integration
   test "Lean rejects an unfinished replacement for a checked certificate" do
     {:ok, contract, events} = input([:prepare])
     {:ok, _trace, proof} = ProtocolProof.build(contract, events)
@@ -138,6 +141,7 @@ defmodule ReductionBounds.ProtocolProofScenarioTest do
     ReductionBounds.TestFixtures.label_scenario(context)
   end
 
+  @tag :integration
   test "Lean checks supplied Port traces, including unfinished prefixes", %{scenario: scenario} do
     names = Keyword.fetch!(scenarios(), scenario)
     {:ok, contract, events} = input(names)

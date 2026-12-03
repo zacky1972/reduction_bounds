@@ -10,6 +10,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
     %{beam: beam}
   end
 
+  @tag :integration
   test "checks compiled bindings, comparison refinement, and branch joins", %{beam: beam} do
     input = %IntegerSize{lower: -2, upper: 4, magnitude_bits: 3}
 
@@ -36,6 +37,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
     assert Enum.any?(conditions, &(not &1.truth and &1.size.lower == 0))
   end
 
+  @tag :integration
   test "tracks large intermediate sizes before a CRC-style mask", %{beam: beam} do
     input = %IntegerSize{lower: 0, upper: 255, magnitude_bits: 8}
 
@@ -61,6 +63,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :crc_step, [x])))
   end
 
+  @tag :integration
   test "checks right shifts and prunes unreachable branches", %{beam: beam} do
     assert {:ok, right} =
              ReductionBounds.infer_integer_sizes({Fixture, :right, 1},
@@ -82,6 +85,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
     assert result.unresolved_sizes != []
   end
 
+  @tag :integration
   test "new bindings replace earlier information", %{beam: beam} do
     assert {:ok, result} =
              ReductionBounds.infer_integer_sizes({Fixture, :rebinding, 1},
@@ -96,6 +100,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
         do: assert(IntegerSize.contains?(result.result_size, apply(Fixture, :rebinding, [x])))
   end
 
+  @tag :integration
   test "handles reversed comparisons, expression tests, and argument order", %{beam: beam} do
     input = %IntegerSize{lower: -2, upper: 2, magnitude_bits: 2}
 
@@ -129,6 +134,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
     assert constant.result_size == IntegerSize.from_integer(42)
   end
 
+  @tag :integration
   test "an impossible input domain remains unreachable even for a constant", %{beam: beam} do
     assert {:ok, result} =
              ReductionBounds.infer_integer_sizes({Fixture, :constant, 1},
@@ -156,6 +162,7 @@ defmodule ReductionBounds.IntegerAnalysisTest do
              ReductionBounds.infer_integer_sizes(target, beam_binaries: [beam], input_sizes: [])
   end
 
+  @tag :integration
   test "Lean rejects a falsified result or intermediate size", %{beam: beam} do
     target = {Fixture, :conditional, 1}
 

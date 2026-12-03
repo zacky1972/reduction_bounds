@@ -1,7 +1,7 @@
 defmodule ReductionBounds.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "0.3.0"
   @source_url "https://github.com/zacky1972/reduction_bounds"
 
   def project do
@@ -140,6 +140,9 @@ defmodule ReductionBounds.MixProject do
 
   def aliases do
     [
+      "test.lean": ["test --only lean"],
+      "test.integration": ["test --only integration"],
+      "test.all": ["test --include lean --include integration"],
       check: [
         "hex.audit",
         "compile --warnings-as-errors --force",
@@ -157,7 +160,7 @@ defmodule ReductionBounds.MixProject do
         "deps.unlock --unused",
         "spellweaver.check",
         "dialyzer",
-        "test"
+        "test.all"
       ]
     ]
   end
@@ -166,6 +169,9 @@ defmodule ReductionBounds.MixProject do
     [
       preferred_envs: [
         precommit: :test,
+        "test.lean": :test,
+        "test.integration": :test,
+        "test.all": :test,
         "reduction_bounds.bench": :test,
         "reduction_bounds.calibrate": :test,
         "reduction_bounds.assess": :test

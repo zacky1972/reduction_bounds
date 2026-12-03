@@ -1532,7 +1532,7 @@ mix test --only case_study --trace
 REDUCTION_BOUNDS_REPORT=1 mix test --only cost_contract_workflow --trace
 REDUCTION_BOUNDS_REPORT=1 mix test --only port_workflow
 mix test --only rpc_workflow
-mix test test/reduction_bounds/struct_bound_test.exs test/reduction_bounds/periodic_bound_test.exs
+mix test.all test/reduction_bounds/struct_bound_test.exs test/reduction_bounds/periodic_bound_test.exs
 ```
 
 These test selections exercise proof workflows and rejection cases. They do not

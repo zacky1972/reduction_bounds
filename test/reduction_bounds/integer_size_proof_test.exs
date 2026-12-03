@@ -4,6 +4,7 @@ defmodule ReductionBounds.IntegerSizeProofTest do
 
   alias ReductionBounds.IntegerSize
 
+  @tag :integration
   test "Lean and Elixir agree at signed power-of-two boundaries" do
     checks =
       for width <- [1, 8, 32, 64, 200],
@@ -27,6 +28,7 @@ defmodule ReductionBounds.IntegerSizeProofTest do
     assert_verified(verify(checks))
   end
 
+  @tag :integration
   test "Lean checks the semantics and agrees with Elixir on boundary cases" do
     checks =
       for size <- examples(),
@@ -39,15 +41,17 @@ defmodule ReductionBounds.IntegerSizeProofTest do
         """
       end
 
-    reports = verify(checks <> audit())
+    reports = verify(checks)
     assert_verified(reports)
   end
 
+  @tag :lean
   test "Lean rejects a nonzero value with a zero magnitude bound" do
     reports = verify("example : Holds { magnitudeBits := some 0 } 1 := by decide")
     assert Enum.any?(reports, &(&1.status == :error))
   end
 
+  @tag :integration
   test "Lean agrees on normalization, unknown information, and unreachable information" do
     checks =
       for size <- [:unreachable | examples()], into: "" do
@@ -63,14 +67,16 @@ defmodule ReductionBounds.IntegerSizeProofTest do
         "example : Domain.normalize #{original} = #{normalized} := by decide\n" <> membership
       end
 
-    assert_verified(verify(checks <> audit()))
+    assert_verified(verify(checks))
   end
 
+  @tag :lean
   test "Lean rejects classifying unknown information as unreachable" do
     reports = verify("example : Domain.normalize (.bounded {}) = .unreachable := by decide")
     assert Enum.any?(reports, &(&1.status == :error))
   end
 
+  @tag :integration
   test "Lean checks constant descriptions and arithmetic transfer results" do
     constants =
       for value <- values(), into: "" do
@@ -93,11 +99,10 @@ defmodule ReductionBounds.IntegerSizeProofTest do
         """
       end
 
-    assert_verified(
-      verify("set_option exponentiation.threshold 1024\n" <> constants <> checks <> audit())
-    )
+    assert_verified(verify("set_option exponentiation.threshold 1024\n" <> constants <> checks))
   end
 
+  @tag :lean
   test "Lean rejects forgetting the carry bit and treating unrelated inputs as equal" do
     for source <- [
           "example : Holds { magnitudeBits := some 3 } (7 + 1) := by decide",
@@ -107,6 +112,7 @@ defmodule ReductionBounds.IntegerSizeProofTest do
     end
   end
 
+  @tag :integration
   test "Lean agrees on shift and mask transfers and on actual signed bit operations" do
     transfers =
       for size <- [:unreachable | examples()], width <- [0, 1, 4, 64, 200], into: "" do
@@ -130,11 +136,10 @@ defmodule ReductionBounds.IntegerSizeProofTest do
         """
       end
 
-    assert_verified(
-      verify("set_option exponentiation.threshold 1024\n" <> transfers <> values <> audit())
-    )
+    assert_verified(verify("set_option exponentiation.threshold 1024\n" <> transfers <> values))
   end
 
+  @tag :lean
   test "Lean rejects losing shifted bits and retaining a negative value after masking" do
     for source <- [
           "example : Holds { magnitudeBits := some 3 } (shiftValue 7 1) := by decide",
@@ -144,6 +149,7 @@ defmodule ReductionBounds.IntegerSizeProofTest do
     end
   end
 
+  @tag :integration
   test "Lean agrees on XOR, right shifts, joins, and comparison assumptions" do
     examples = [
       IntegerSize.unknown(),
@@ -194,9 +200,14 @@ defmodule ReductionBounds.IntegerSizeProofTest do
     assert_verified(
       verify(
         "set_option exponentiation.threshold 1024\n" <>
-          pairs <> shifts <> branches <> values <> right_values <> audit()
+          pairs <> shifts <> branches <> values <> right_values
       )
     )
+  end
+
+  @tag :lean
+  test "Lean checks the integer soundness theorems and their axiom dependencies" do
+    assert_verified(verify(audit()))
   end
 
   defp arithmetic_examples() do

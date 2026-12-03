@@ -2,6 +2,8 @@ defmodule ReductionBounds.StructBoundTest do
   use ExUnit.Case, async: true
   @moduletag timeout: 300_000
 
+  @moduletag :integration
+
   alias ReductionBounds.{CoreFragment, ProofInput, SearchBound, TestFixtures}
   alias ReductionBounds.Fixtures.BoundedCounter
 

@@ -2,6 +2,8 @@ defmodule ReductionBounds.ProofPublicationTest do
   use ExUnit.Case, async: false
   alias ReductionBounds.Verification
 
+  @moduletag :integration
+
   @tag timeout: 120_000
   test "independent VMs publish complete checked artifacts atomically" do
     assert {0, _output} =

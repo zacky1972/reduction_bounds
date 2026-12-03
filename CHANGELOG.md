@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.0
+
+- Separate Elixir unit tests, Lean proof checks, and Elixir–Lean integration
+  tests into `mix test`, `mix test.lean`, and `mix test.integration`. Run all
+  categories with `mix test.all`; precommit and benchmark runs retain full coverage.
+
 ## v0.2.0
 
 - Ship the guides and their supporting files so links from the Hex package

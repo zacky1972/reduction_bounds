@@ -1,6 +1,8 @@
 defmodule ReductionBounds.ProofModeComparisonTest do
   use ExUnit.Case, async: false
 
+  @moduletag :integration
+
   test "public integer claims, assumptions, and audited theorem names match the embedded path" do
     [{module, beam}] =
       Code.compile_string("""

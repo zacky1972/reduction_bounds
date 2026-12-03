@@ -73,7 +73,7 @@ initial compilation needed to load this Mix task are outside the measured scope.
   reports; request completion is not proof acceptance.
 
 Use ordinary runs without `--trace` or `--slowest` for throughput comparisons.
-`mix test --slowest 20` is useful for locating expensive tests but enables trace
+`mix test.all --slowest 20` is useful for locating expensive tests but enables trace
 mode and serializes cases. Hold machine settings and concurrency fixed when
 comparing revisions. Do not infer a speedup from a single noisy run.
 
@@ -110,13 +110,13 @@ Cached artifacts retain those checks; result maps are never accepted as evidence
 To bypass verification-cache reuse in application workflows:
 
 ```sh
-REDUCTION_BOUNDS_PROOF_CACHE=off mix test
+REDUCTION_BOUNDS_PROOF_CACHE=off mix test.all
 ```
 
 To compare concatenated proof sources through the current source-module protocol:
 
 ```sh
-REDUCTION_BOUNDS_PROOF_MODE=embedded mix test
+REDUCTION_BOUNDS_PROOF_MODE=embedded mix test.all
 ```
 
 Use the same variables with `mix reduction_bounds.bench`. Setting

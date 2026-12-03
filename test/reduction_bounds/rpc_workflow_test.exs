@@ -11,6 +11,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
 
   for {label, goal} <- [termination: :termination, success: :success] do
     @goal goal
+    @tag :integration
     test "public RPC cost workflow checks #{label} with conditional reporting" do
       assumptions = progress() ++ if(@goal == :success, do: [:no_failure_outcomes], else: [])
 
@@ -33,6 +34,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     end
   end
 
+  @tag :integration
   test "missing progress leaves cost safety verified and missing assumptions explicit" do
     {:ok, c} = ReductionBounds.verify_rpc_model(cost_profile(), [], sent(), timeout: 300_000)
     assert c.lean_status == :checked
@@ -44,6 +46,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     refute "ReductionBounds.RpcCompletion.suppliedConditionalCompletion" in c.checked_theorems
   end
 
+  @tag :integration
   test "conditions-only verification does not claim a cost bound" do
     {:ok, c} = ReductionBounds.verify_rpc_conditions(profile(), [], sent(), timeout: 300_000)
     assert c.lean_status == :checked
@@ -52,6 +55,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     assert :cost_bound in c.unverified
   end
 
+  @tag :integration
   test "failure outcomes and late replies preserve their exact model meaning" do
     down = {:tuple5, {:atom, "DOWN"}, {:ref, 9}, {:atom, "process"}, {:pid, 2}, {:atom, "gone"}}
 
@@ -78,6 +82,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     end
   end
 
+  @tag :integration
   test "public source results preserve contracts, payload obligations and missing totality" do
     {:ok, c} =
       ReductionBounds.infer_rpc_bound({RpcClient, :request, 4}, cost_profile(), source_options())
@@ -99,6 +104,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     refute Map.has_key?(c, :trace)
   end
 
+  @tag :integration
   test "replayed handlers become checked under their retained contracts" do
     alias ReductionBounds.{CostContract, IntegerCostBound, IntegerSize, RpcServerContract}
     alias ReductionBounds.Fixtures.IntegerCostPrograms, as: Fixture
@@ -167,6 +173,7 @@ defmodule ReductionBounds.RpcWorkflowTest do
     assert candidate.lean_status == :not_checked
   end
 
+  @tag :integration
   test "verification timeout returns an error without a checked result" do
     assert {:error, :timeout} =
              ReductionBounds.verify_rpc_conditions(profile(), [], success(), timeout: 0)
