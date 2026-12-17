@@ -86,3 +86,24 @@ tracked toolchain file after checking compatibility, and commit it with
 the corresponding lockfile change. The environment-variable commands
 above remain useful in consuming projects without a matching project
 file, and an explicit `ELAN_TOOLCHAIN` takes precedence over that file.
+
+## First-run timeout model
+
+Run `mix test.lean` from the repository root to check the first-run
+timeout example alongside the other Lean checks. This example invokes
+the `lean` executable on `lean/first_run_timeout.lean` directly.
+The same check can be run on its own:
+
+```sh
+lean lean/first_run_timeout.lean
+```
+
+The model's clock starts at the beginning of the local check and stops
+when the reply arrives. It assumes a single FIFO slot, continuous
+execution at one work unit per tick, and immediate slot release, handoff,
+and reply delivery. The two checks each take two ticks. The first call
+finds four ticks of initialization work remaining. A later call in the
+same session finds the slot idle. The proofs give completion times of
+eight and four ticks and verify the two outcomes at a six-tick deadline.
+The numerical example uses one tick per second. The deadline is checked
+against modeled completion and does not cancel the service request.
