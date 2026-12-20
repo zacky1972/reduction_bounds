@@ -322,6 +322,15 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
     assert Enum.count(result.dependencies, &(&1.event == {:completed, :shared})) == 1
     assert Enum.count(result.dependencies, &(&1.event == {:reply_received, :target})) == 1
+
+    assert {:ok, whole_call} = analyze(entry_states: entries, interval: :call_send_to_reply)
+    assert whole_call.dependencies == result.dependencies
+    assert whole_call.cases == result.cases
+    assert whole_call.assumptions.entry_states == entries
+    assert whole_call.status == :incomplete
+    assert whole_call.covered_interval == result.covered_interval
+    assert whole_call.uncovered_phases == [:delivery_and_dispatch, :dispatch_to_fifo_entry]
+    assert whole_call.diagnostics == [:uncovered_pre_queue_interval]
   end
 
   test "rejects malformed entry assumptions and timing options" do
@@ -337,6 +346,19 @@ defmodule ReductionBounds.ConditionalWaitTest do
           [timing: [pre_queue: {:empirical, -1}]]
         ] do
       assert {:error, :invalid_options} = analyze(options)
+    end
+  end
+
+  test "public normalization rejects duplicate keys and non-keyword input before BEAM analysis" do
+    for options <- [
+          %{arguments: [:target, 7]},
+          [{:arguments, [:target, 7]} | :bad_tail],
+          [arguments: [:target, 7], arguments: [:target, 8]],
+          [arguments: [:target, 7], unknown: true],
+          [arguments: [:target, 7], timing: [fifo: nil, fifo: nil]],
+          [arguments: [:target, 7], timing: [unknown: true]]
+        ] do
+      assert {:error, :invalid_options} = ReductionBounds.analyze_conditional_wait(@site, options)
     end
   end
 

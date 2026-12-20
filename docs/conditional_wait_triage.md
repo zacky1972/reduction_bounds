@@ -31,6 +31,10 @@ The [OTP service refinement](conditional_wait_verification.md#otp-service-refine
 records the #35 follow-up, including the checked callback and receipt
 equations, their assumptions, and the remaining service grammar boundary.
 
+The [public normalization and aggregation proof](conditional_wait_verification.md#public-option-normalization-and-aggregation)
+records the #36 follow-up. It checks the new adapter used by the API
+before and after the source-resolution boundary.
+
 ## Public API path
 
 | Stage | Operations and evidence |

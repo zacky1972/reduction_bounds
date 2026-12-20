@@ -3,13 +3,16 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
 
   import Lynx.Lean
 
-  alias ReductionBounds.ConditionalWait.{Result, Source}
+  alias ReductionBounds.ConditionalWait
+  alias ReductionBounds.ConditionalWait.{Adapter, Options, Result, Source}
   alias ReductionBounds.{Translation, Verification}
 
   @moduletag :lean
   @moduletag timeout: 300_000
   @model Path.expand("../../lean/conditional_wait.lean", __DIR__)
   @proof Path.expand("../../lean/conditional_wait_api.lean", __DIR__)
+  @adapter_proof Path.expand("../../lean/conditional_wait_adapter.lean", __DIR__)
+  @options_proof Path.expand("../../lean/conditional_wait_options.lean", __DIR__)
   @caller_proof Path.expand("../../lean/conditional_wait_caller.lean", __DIR__)
 
   test "the compiled wait API kernel preserves the FIFO model and report boundaries" do
@@ -36,6 +39,48 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
       )
 
     reports = Verification.verify!(translation, cache: false, options: [maxHeartbeats: 800_000])
+    assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
+    assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
+  end
+
+  test "the compiled public adapter preserves supplied entry states and their waits" do
+    model = Translation.from_file!(@model)
+    <<"import Std\n", statements::binary>> = model.source
+    model = %{model | source: statements, span: {2, 1}}
+
+    recursive = [
+      {Adapter, :unique, 2},
+      {Adapter, :cases, 2},
+      {Adapter, :member?, 2},
+      {Adapter, :maximum_duration, 2},
+      {Result, :queue_waits, 2},
+      {Options, :collect, 3},
+      {Options, :binaries?, 1},
+      {Options, :entries?, 2},
+      {Options, :predecessors?, 3}
+    ]
+
+    translation =
+      Translation.new(
+        postludes: [
+          model,
+          Translation.from_file!(@proof),
+          Translation.from_file!(@adapter_proof),
+          Translation.from_file!(@options_proof)
+        ],
+        termination_suffixes: Map.new(recursive, &{&1, ~LEAN"partial_fixpoint"})
+      )
+      |> Translation.translate(Adapter, report: 2, reject: 4)
+      |> Translation.translate(Options, normalize: 1)
+      |> Translation.translate(ConditionalWait, report_options: 1)
+
+    reports =
+      Verification.verify!(translation,
+        cache: false,
+        options: [maxHeartbeats: 800_000],
+        postlude_imports: ["Lynx.Term.Canonical"]
+      )
+
     assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
   end

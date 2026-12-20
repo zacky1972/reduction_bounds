@@ -195,38 +195,6 @@ theorem rejectionHasNoCoverage (interval : Interval) (site server request reply 
       ["status", "covered_interval", "dependencies"] = [atom "incomplete", atom "nil", .nil] := by
   cases interval <;> rfl
 
-/-- The BEAM resolver and runtime are responsible for the input correspondence.
-The production aggregation adapter uses a membership-preserving union of the
-per-entry dependencies. Under those contracts every required modeled wait has
-an applicable encoded dependency in the public report. -/
-theorem reportCoverage (encode : ReplyEncoding) (call : Call) (entry : Entry)
-    (execution : Execution call entry) (input : Input) (interval : Interval)
-    (correspondence : Corresponds input call entry)
-    (dedup : List Term → List Term)
-    (dedupPreserves : ∀ values : List Term, ∀ value ∈ values, value ∈ dedup values)
-    (site server payload assumptions timing : Term)
-    (required : wait ∈ observedWaits call.replyTo execution.fifoEvents ++
-      remainingWaits call.replyTo execution.finish) :
-    let rows : Term := .list (input.feasibleEntries.map (encodeCase encode call))
-    let deps := dedup (input.feasibleEntries.flatMap fun candidate =>
-      (dependenciesFor call candidate).map (encodeDependency encode))
-    ∃ dep, dep.condition.Holds entry ∧ dep.wait = wait ∧ encodeDependency encode dep ∈ deps ∧
-      «finish/8» site server (requestTerm encode call payload) (encodeInterval interval)
-        rows (.list deps) assumptions timing =
-        .ok (encodeReport encode call interval site server payload rows (.list deps) assumptions timing) := by
-  obtain ⟨dep, member, applies, same⟩ :=
-    fifoCoverage (requested := interval) execution correspondence required
-  obtain ⟨candidate, feasible, included⟩ := List.mem_flatMap.mp member
-  rw [correspondence.sameCall] at included
-  have inCase : encodeDependency encode dep ∈
-      (dependenciesFor call candidate).map (encodeDependency encode) :=
-    List.mem_map.mpr ⟨dep, included, rfl⟩
-  have inUnion : encodeDependency encode dep ∈ input.feasibleEntries.flatMap
-      (fun state => (dependenciesFor call state).map (encodeDependency encode)) :=
-    List.mem_flatMap.mpr ⟨candidate, feasible, inCase⟩
-  have preserved := dedupPreserves _ _ inUnion
-  exact ⟨dep, applies, same, preserved, reportExact encode call interval site server payload _ _ assumptions timing⟩
-
 def assumed (amount : Nat) : Term := tagged "assumed_upper_bound" (.integer amount)
 
 theorem fifoBoundPreserved (bound allowance : Term) :

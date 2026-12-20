@@ -20,11 +20,11 @@ persistent verification cache.
 
 | Stage | Evidence |
 | --- | --- |
-| Elixir option normalization and BEAM decoding | Public API regression tests. The correspondence assumes the supplied BEAM debug data describes the deployed modules and the normalized input retains the feasible entry states. |
+| Elixir option normalization and BEAM decoding | The #36 proof checks that normalization preserves supplied snapshots. The #33 correspondence still assumes the BEAM debug data describes the deployed modules. |
 | Static call-site and server resolution, deferred reply correlation | The resolver checks the caller and one-slot server shapes. Regressions cover a changed static target, a reply to the wrong caller, a changed queue, and unresolved input. The Lean theorem takes the #25 correspondence relation as a premise. That relation requires the same call site, server and original reply identity, a feasible entry snapshot, and an execution following the supported FIFO transitions. |
 | Per-entry waits | Lynx translates the production calculation. Lean proves the ordered admission dependencies and matching reply agree with #25 for an arbitrary finite queue, with the same identity encoding throughout. |
 | Public conversion and interval status | Lynx translates the production report constructors. The proof checks the reported call, server, request, covered interval, dependencies and status. The complete case is scoped to FIFO entry through the matching reply. A whole-call request retains FIFO coverage and marks delivery/dispatch and admission as uncovered. Unresolved results report incomplete status and no covered interval. |
-| Aggregation across feasible entries | The aggregate theorem uses the membership-preservation contract for the adapter's Elixir list operations. A public regression checks overlapping predecessors and duplicate entry states. The implementation uses stable deduplication and the union of the translated cases. |
+| Aggregation across feasible entries | The #36 proof checks the production adapter's stable deduplication and dependency union. Public regressions check overlapping predecessors and duplicate entry states. |
 | Elapsed-time assumptions | Lean checks the arithmetic for a FIFO entry and preservation of a scoped bound. The timing conversion adds a whole-call allowance only in the assumed-bound branch. The reduction of several feasible cases uses the maximum of the per-entry bounds; each chosen bound must be valid for the actual interval. Deployment measurements and timing assumptions belong to #29. |
 
 The #28 theorem provides immediate and pre-dispatch-wait traces with the
@@ -163,3 +163,40 @@ schedule regression work remain in #29 and #31.
 mix test.lean test/reduction_bounds/conditional_wait_otp_proof_test.exs
 mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/one_slot_fifo_test.exs
 ```
+
+## Public option normalization and aggregation
+
+The #36 check in `mix test.lean` translates the production
+`ConditionalWait.Options` and `ConditionalWait.Adapter` modules with
+Lynx. The API passes the normalized snapshots, interval, and timing
+contract to this adapter. BEAM loading and resolution supply the call
+identity separately. The proof uses the ReductionBounds axiom audit and
+runs without translation cutoffs.
+
+- The collector admits each recognized keyword once and preserves its
+  value exactly. Validation updates the timing field and preserves the
+  supplied entry list. The Lean checks cover decoding of proper keyword
+  lists, duplicate and unknown keys, supported predecessor and snapshot
+  validation, and rejection of invalid entry lists. Public regressions
+  also cover malformed and improper inputs.
+- The compiled adapter retains the first representative of each distinct
+  entry and builds the #27 per-entry reports for those representatives.
+  Every necessary modeled wait for a supplied feasible entry is present
+  in the returned dependency union with an applicable condition. The
+  proof uses BEAM exact equality for deduplication, including equality
+  of maps regardless of key order. The encoding of request identities
+  is injective and canonical, and the caller must supply a snapshot
+  for every feasible entry state.
+- The compiled report retains the #28 FIFO interval and both uncovered
+  pre-FIFO phases on whole-call requests. Missing entry states and
+  unresolved call or reply paths return an incomplete report with no
+  covered interval. Maxima over all supplied entries preserve the
+  upper-bound direction. Whole-call composition adds a pre-FIFO
+  allowance only when it is supplied as an assumed upper bound.
+  The validity of the input duration bounds belongs to #29.
+
+The adapter uses explicit traversals to keep the proof independent of
+the Enumerable and keyword translation cycles seen in #30. Its
+deduplication and predecessor membership searches are quadratic in the
+worst case. This check leaves BEAM-to-deployment correspondence to #33
+and public API composition to #37.
