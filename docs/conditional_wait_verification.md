@@ -103,7 +103,7 @@ variable metadata without Enumerable protocol dispatch or cutoffs.
 
 The target must name the intended service under stable local registration.
 The supplied decoded definitions must describe the deployed caller.
-BEAM decoding and that input correspondence belong to #33 and Lynx #103.
+BEAM decoding and the deployment correspondence belong to #33.
 Runtime FIFO service and reply correspondence belong to #35. A resolved
 caller alone supplies no FIFO coverage. The public API still checks the
 server and its deferred reply path before reporting a complete result.
@@ -240,10 +240,19 @@ diagnostic and no covered interval. A resolved call with no entry
 snapshots likewise returns an incomplete report. Public regressions
 exercise these paths with OTP and the supplied BEAM binaries.
 
-The [#33 rerun](conditional_wait_triage.md#issue-33-rerun-on-the-pinned-lynx-revision)
-uses the Lynx commit that implements `:erlang.list_to_binary/1` for
+The public analyzer uses the
+[independent binary decoder](conditional_wait_triage.md#independent-binary-decoder-for-issue-33)
+for its module index and definition lookup. The decoder separates raw
+chunk and payload checks from the OTP gzip, atom and ETF codecs, with
+the latter at the runtime boundary. The #37 theorem still assumes
+correspondence of those results to the supplied code and separately
+requires the supplied code to describe the deployed caller and service.
+
+The [#33 probe history](conditional_wait_triage.md#issue-33-rerun-on-the-pinned-lynx-revision)
+records the earlier OTP reader on the Lynx revision that implements `:erlang.list_to_binary/1` for
 [#103](https://github.com/josevalim/lynx/issues/103). On OTP 28.3.3, the
 pinned translator reaches `:file.native_name_encoding/0` when traversing
-the OTP filename path. The decoding contract still supplies the module
-identities and definitions to the #37 theorem, with the separate premise
-that the input binaries describe the deployed code.
+the OTP filename path. The [binary-input probe](conditional_wait_triage.md#next-translation-obstacle)
+specializes the unreachable input-name call site and exposes the next
+barrier in `:zlib.gunzip/1`. Encrypted-debug-info key lookup can still use
+filename processing when invoked through the earlier OTP reader.

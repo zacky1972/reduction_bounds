@@ -49,7 +49,20 @@ production = [
   {Service, :handle_call, 3}
 ]
 
-selected = System.argv()
+{binary_probe?, selected} =
+  case System.argv() do
+    ["--binary-input" | names] -> {true, names}
+    names -> {false, names}
+  end
+
+binary_probes = [
+  "beam_info",
+  "debug_info",
+  Exception.format_mfa(Source, :read_modules, 1),
+  Exception.format_mfa(Source, :read_definitions, 2)
+]
+
+selected = if binary_probe? and selected == [], do: binary_probes, else: selected
 
 matches? = fn name ->
   selected == [] or name in selected
@@ -61,6 +74,10 @@ choices =
 
 unless Enum.all?(selected, &(&1 in choices)) do
   raise ArgumentError, "expected probe names from: #{Enum.join(choices, ", ")}"
+end
+
+if binary_probe? and not Enum.all?(selected, &(&1 in binary_probes)) do
+  raise ArgumentError, "--binary-input applies to: #{Enum.join(binary_probes, ", ")}"
 end
 
 translation_probe = fn translation, module, fun, arity ->
@@ -87,6 +104,112 @@ otp =
 
 IO.puts("Elixir #{System.version()}, OTP #{otp}, Lynx #{lynx}")
 
+base_translation =
+  if binary_probe? do
+    {:beam_lib, otp_beam, filename} = :code.get_object_code(:beam_lib)
+
+    {:ok, {:beam_lib, [debug_info: {:debug_info_v1, backend, data}]}} =
+      :beam_lib.chunks(otp_beam, [:debug_info])
+
+    {:ok, core} = backend.debug_info(:core_v1, :beam_lib, data, [])
+
+    # Isolate the call in beam_filename/1. Leave other filename handling,
+    # including encrypted debug-info key lookup, in the translation graph.
+    literal? = fn node, value -> :cerl.is_literal(node) and :cerl.concrete(node) == value end
+
+    rootname? = fn node ->
+      :cerl.is_c_call(node) and literal?.(:cerl.call_module(node), :filename) and
+        literal?.(:cerl.call_name(node), :rootname) and length(:cerl.call_args(node)) == 2
+    end
+
+    checked_clauses = fn function ->
+      body = :cerl.fun_body(function)
+
+      with [arg] <- :cerl.fun_vars(function),
+           true <- :cerl.is_c_case(body),
+           true <- :cerl.is_c_var(:cerl.case_arg(body)),
+           true <- :cerl.var_name(:cerl.case_arg(body)) == :cerl.var_name(arg),
+           [binary, fallback] <- :cerl.case_clauses(body),
+           [bound] <- :cerl.clause_pats(binary),
+           true <- :cerl.is_c_var(bound),
+           [other] <- :cerl.clause_pats(fallback),
+           true <- :cerl.is_c_var(other),
+           true <- literal?.(:cerl.clause_guard(fallback), true),
+           guard = :cerl.clause_guard(binary),
+           true <- :cerl.is_c_call(guard),
+           true <- literal?.(:cerl.call_module(guard), :erlang),
+           true <- literal?.(:cerl.call_name(guard), :is_binary),
+           [guard_arg] <- :cerl.call_args(guard),
+           returned = :cerl.clause_body(binary),
+           aliases = [:cerl.var_name(arg), :cerl.var_name(bound)],
+           true <- :cerl.is_c_var(guard_arg) and :cerl.var_name(guard_arg) in aliases,
+           true <- :cerl.is_c_var(returned) and :cerl.var_name(returned) in aliases do
+        {body, binary, fallback}
+      else
+        _ ->
+          raise "--binary-input: OTP #{otp} beam_lib:beam_filename/1 has an unrecognized binary guard"
+      end
+    end
+
+    {definitions, count} =
+      Enum.map_reduce(:cerl.module_defs(core), 0, fn {name, function} = definition, count ->
+        if :cerl.var_name(name) == {:beam_filename, 1} do
+          {body, binary, fallback} = checked_clauses.(function)
+
+          {specialized, node_count} =
+            :cerl_trees.mapfold(
+              fn node, count ->
+                if rootname?.(node) do
+                  failure =
+                    :cerl.c_call(:cerl.c_atom(:erlang), :cerl.c_atom(:error), [
+                      :cerl.c_atom(:unexpected_filename_input)
+                    ])
+
+                  {failure, count + 1}
+                else
+                  {node, count}
+                end
+              end,
+              0,
+              :cerl.clause_body(fallback)
+            )
+
+          fallback =
+            :cerl.update_c_clause(
+              fallback,
+              :cerl.clause_pats(fallback),
+              :cerl.clause_guard(fallback),
+              specialized
+            )
+
+          body = :cerl.update_c_case(body, :cerl.case_arg(body), [binary, fallback])
+
+          {{name, :cerl.update_c_fun(function, :cerl.fun_vars(function), body)},
+           count + node_count}
+        else
+          {definition, count}
+        end
+      end)
+
+    unless count == 1 do
+      raise "--binary-input: expected one rootname/2 call in the OTP #{otp} filename fallback"
+    end
+
+    core =
+      :cerl.update_c_module(
+        core,
+        :cerl.module_name(core),
+        :cerl.module_exports(core),
+        :cerl.module_attrs(core),
+        definitions
+      )
+
+    IO.puts("Binary input probe: specialized only the rootname call in beam_lib:beam_filename/1")
+    Lynx.Translation.new() |> Lynx.Translation.add({to_string(filename), core})
+  else
+    Lynx.Translation.new()
+  end
+
 for {fun, input, expected} <- minimal, matches?.(Atom.to_string(fun)) do
   IO.puts("\nMinimal #{fun}/1")
   runtime = apply(snippet, fun, [input])
@@ -109,7 +232,7 @@ for {fun, input, expected} <- minimal, matches?.(Atom.to_string(fun)) do
   end
 
   IO.puts("OTP returned #{inspect(observed)}")
-  translation_probe.(Lynx.Translation.new() |> Lynx.Translation.add(beam), snippet, fun, 1)
+  translation_probe.(Lynx.Translation.add(base_translation, beam), snippet, fun, 1)
 end
 
 fixture = Path.expand("../test/fixtures/one_slot_fifo.ex", __DIR__)
@@ -125,6 +248,6 @@ for {module, fun, arity} <- production,
     name = Exception.format_mfa(module, fun, arity),
     matches?.(name) do
   IO.puts("\nProduction #{name}")
-  translation = if module == Service, do: fixture_translation, else: Lynx.Translation.new()
+  translation = if module == Service, do: fixture_translation, else: base_translation
   translation_probe.(translation, module, fun, arity)
 end

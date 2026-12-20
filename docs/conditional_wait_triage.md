@@ -72,10 +72,80 @@ argument. The public proof would need to carry the binary invariant from
 option validation through the module index and definition lookup for all
 admitted inputs, including malformed binaries. The rerun used no cutoffs
 and stopped before Lean elaboration for the blocked reader probes.
-Further BEAM-path barriers beyond this diagnostic remain unmeasured.
+The binary-input run below isolates that call site and probes the next stage.
 The unfiltered rerun also reproduces the independent Enumerable cycle
 in `FIFO.check/3` via `Enum.map/2` and the Range/IO/Enum cycle in
 `FIFO.completion?/1`. Those affect the service matcher after decoding.
+
+### Binary input reachability in OTP 28.3.3 and 29.2
+
+The input-name branches are selected by type, before the BEAM parser looks at
+any bytes. This is the source-level argument for the production call sites.
+
+1. The public option validator accepts a proper list of binaries.
+   `Source.read_modules/1` passes each value unchanged to `:beam_lib.info/1`.
+   A successful index entry stores that original binary, so looking up the
+   caller or server supplies a binary to `:beam_lib.chunks/2`. A missing
+   module returns the analyzer's lookup error without calling the reader.
+2. Both OTP entry points pass the input to `beam_filename/1` (the chunk
+   path does so in `read_chunk_data/3`). The `is_binary` clause returns
+   the very same term. The other clause contains the call to
+   `:filename.rootname/2`.
+3. `scan_beam1/2` passes the resulting binary to `open_file/1`. Its binary
+   clause calls `maybe_uncompress/1` and constructs an in-memory `bb` record
+   with a binary `source` field. Scanning over that record changes the
+   read position and remaining bytes. For errors that use `filename/1`
+   to report their input, OTP 28.3.3 returns the binary `source` directly.
+   OTP 29.2 passes that field through `beam_filename/1`, whose binary
+   clause also returns it verbatim. None of these choices depends on a
+   well-formed header or chunk layout.
+
+`mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs`
+checks the compiled OTP `beam_filename/1` and error-label `filename/1`
+equations for **arbitrary byte arrays**, with no BEAM validity premise.
+The helper-only translation cuts the other clauses' `:filename.rootname/2`
+and `:erlang.list_to_atom/1` calls. The equations reduce through the binary
+clauses. The caller, index and scanner steps above are an audit of the
+OTP and ReductionBounds source, not a Lean proof of the decoder.
+
+The broader claim that binary input avoids all filename handling has a
+counterexample. A binary with an encrypted-format `Dbgi` chunk can enter
+`decrypt_chunk/5` before the chunk is found to be invalid. With no key
+provider installed, the OTP key server can reach
+`:filename.basedir(:user_config, ~c"erlang")` to locate its key file. This
+was observed in a fresh OTP 28.3.3 VM with an empty temporary current and
+home directory. Rebuilding a minimal compiled BEAM with the `Dbgi` payload
+`<<0, 8, "des3_cbc">>` reached the filename lookup and returned
+`:key_missing_or_invalid`. The binary argument therefore justifies
+excluding only the input-name call site discussed above.
+
+### Next translation obstacle
+
+The optional diagnostic run substitutes an explicit error for the single
+`:filename.rootname/2` call inside the compiled OTP `beam_filename/1`.
+It checks the installed OTP Core for a first clause that returns the
+argument under an `is_binary/1` guard and exactly one `:filename.rootname/2`
+call in the fallback. An unrecognized Core shape stops the diagnostic.
+Only the fallback call is replaced in memory. Other call sites, including
+the encrypted debug-info path, stay in the graph.
+
+```sh
+MIX_ENV=test mix run --no-start scripts/conditional_wait_lynx_triage.exs --binary-input
+```
+
+With pinned Lynx `8cc881a7ad25836c5201a5960a05cea61b85e5c1` and Elixir
+1.21.0-rc.0 on both OTP 28.3.3 and 29.2, `beam_info`, `debug_info`,
+`Source.read_modules/1` and
+`Source.read_definitions/2` now reach an unsupported Core primop
+`nif_start` at `zlib.erl:185`. The path goes through
+`beam_lib:maybe_uncompress/1` into `:zlib.gunzip/1` at `beam_lib.erl:1346`.
+A gzip-compressed fixture binary still returns the module and debug info on
+OTP. Invalid bytes and a header-only truncation returned
+`:not_a_beam_file` and `:missing_chunk`, respectively. The gzip branch is
+reachable for inputs admitted by the public analyzer, so the rerun retains
+it. Supporting that branch, or specifying and justifying a separate
+decoder with a narrower input contract, remains part of #33. The #37
+deployment and decoding premises and the #28 interval still apply.
 
 ### Decoding contract and remaining obligations
 
@@ -107,6 +177,51 @@ in `FIFO.check/3` via `Enum.map/2` and the Range/IO/Enum cycle in
   of the matching reply.
 
 Issue #33 remains open pending the decoder correspondence.
+
+## Independent binary decoder for Issue #33
+
+`ConditionalWait.BeamDecoder` is now used for both module indexing and
+definition lookup. It takes a binary and never passes it to `:beam_lib`,
+filename handling, or a debug backend. The probe results above record the
+previous OTP reader. The minimal probes still exercise that reader.
+
+| Input | Accepted representation and rejection behavior |
+| --- | --- |
+| Container | A complete `FOR1`/`BEAM` frame with its exact declared size. Chunk lengths and alignment padding must fit in the frame. Unknown chunks are skipped. Duplicate `Atom`/`AtU8` tables (including a mixture of both) and duplicate `Dbgi` chunks are rejected. |
+| Module identity | The first atom entry of a single table, using Latin-1 `Atom`, short UTF-8 `AtU8`, or the compact one- and two-byte lengths in negative-count `AtU8` tables. Missing or truncated entries and invalid atom encodings are rejected. The decoder does not interpret subsequent atom entries or executable chunks. |
+| Debug definitions | One `Dbgi` payload containing exactly one ETF term of shape `{:debug_info_v1, :elixir_erl, {:elixir_v1, data, _}}`. The module in `data` must match the table identity and the requested module. Encrypted debug info, missing debug info, other backends, trailing ETF bytes, malformed definition records and repeated name/arity keys are rejected. Metadata and ordered clauses are retained verbatim. |
+| gzip | A gzip signature selects in-memory `:zlib.gunzip/1`. The result must be a raw frame accepted by the same scanner. Invalid gzip is rejected. OTP ETF decoding also handles the external-term encoding used in the debug chunk, including its own compressed form. |
+
+Failed module indexing yields `:unreadable_beam`. Failed definition lookup
+for an indexed module yields `:debug_info_unavailable` with the module.
+The source layer still detects duplicate module identities across input
+binaries and reports missing modules. The analyzer consumes supplied BEAM
+as trusted code input. Gzip expansion, atom creation and external term
+decoding use the OTP codecs.
+
+The Lean test independently translates the production raw scanner,
+atom-name reader, chunk selection and decoded-definition validation, with
+the axiom audit and without translation cutoffs. It checks concrete
+framing and atom encodings (including truncation and padding), exact
+atom-name prefix extraction for arbitrary byte arrays and in-bounds
+lengths, and payload preservation and duplicate rejection at the
+translated chunk-selection boundary. An induction over a proper list of
+valid distinct definitions proves that map construction retains the
+original kinds, metadata and ordered clauses. The separate OTP comparisons
+exercise both compiled fixture modules as raw and gzip-compressed BEAM
+and check malformed containers and debug records. The test command is
+`mix test.lean test/reduction_bounds/conditional_wait_beam_decoder_test.exs`.
+Run the same path with ordinary `mix test` for the OTP comparisons.
+
+The codec boundary still relies on OTP for gzip expansion, conversion of
+atom bytes, and ETF decoding. The checked equations and regression
+comparisons do not establish universal byte-to-OTP correspondence for all
+containers. That correspondence remains open in #33. The #37 composition
+still takes the decoder outcomes at its boundary and assumes the supplied
+code is the deployed caller and service, with stable registration, the
+matching request identity and caller coverage of feasible entries. #28
+still scopes the wait guarantee from FIFO entry through matching reply
+receipt.
 
 ## Public API path
 

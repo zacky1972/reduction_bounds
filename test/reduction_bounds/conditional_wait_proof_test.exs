@@ -92,6 +92,41 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
   end
 
+  test "OTP BEAM filename guards preserve arbitrary binary inputs and error labels" do
+    proof = ~LEAN"""
+    set_option warningAsError true
+
+    namespace ReductionBounds.ConditionalWait.BeamFilename
+    open Lynx (Term)
+    open Erlang.beam_lib
+
+    theorem beamFilenameBinary (bytes : ByteArray) :
+        «beam_filename/1» (.bitstring bytes 0 (Term.Bitstring.valid_aligned _)) =
+          .ok (.bitstring bytes 0 (Term.Bitstring.valid_aligned _)) := by
+      rfl
+
+    theorem binaryErrorLabel (pos contents : Term) (bytes : ByteArray) :
+        «filename/1» (.tuple #[.atom "bb", pos, contents,
+          .bitstring bytes 0 (Term.Bitstring.valid_aligned _)]) =
+          .ok (.bitstring bytes 0 (Term.Bitstring.valid_aligned _)) := by
+      rfl
+
+    end ReductionBounds.ConditionalWait.BeamFilename
+    """
+
+    # The cutoffs are only the unreachable alternatives in these two helpers.
+    translation =
+      Translation.new(
+        postludes: [proof],
+        cutoffs: [{:filename, :rootname, 2}, {:erlang, :list_to_atom, 1}]
+      )
+      |> Translation.translate(:beam_lib, beam_filename: 1, filename: 1)
+
+    reports = Verification.verify!(translation, cache: false)
+    assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
+    assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
+  end
+
   test "the compiled normalized call matcher accepts a literal target and rejects unsupported calls" do
     proof = ~LEAN"""
     set_option warningAsError true

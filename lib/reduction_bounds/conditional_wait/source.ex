@@ -1,7 +1,7 @@
 defmodule ReductionBounds.ConditionalWait.Source do
   @moduledoc false
 
-  alias ReductionBounds.ConditionalWait.FIFO
+  alias ReductionBounds.ConditionalWait.{BeamDecoder, FIFO}
 
   @type reason :: atom() | {atom(), atom()}
   @type definitions :: %{optional({atom(), arity()}) => {atom(), keyword(), list()}}
@@ -34,29 +34,14 @@ defmodule ReductionBounds.ConditionalWait.Source do
   end
 
   defp index_module(beam, modules) do
-    case :beam_lib.info(beam) do
-      info when is_list(info) ->
-        module = Keyword.fetch!(info, :module)
-
-        if Map.has_key?(modules, module),
-          do: {:error, {:duplicate_module, module}},
-          else: {:ok, module}
-
-      {:error, :beam_lib, _} ->
-        {:error, :unreadable_beam}
+    with {:ok, module} <- BeamDecoder.module(beam) do
+      if Map.has_key?(modules, module),
+        do: {:error, {:duplicate_module, module}},
+        else: {:ok, module}
     end
   end
 
-  defp read_definitions(module, beam) do
-    with {:ok, {^module, [debug_info: {:debug_info_v1, :elixir_erl, {:elixir_v1, data, _}}]}} <-
-           :beam_lib.chunks(beam, [:debug_info]),
-         %{module: ^module, definitions: definitions} when is_list(definitions) <- data do
-      {:ok,
-       Map.new(definitions, fn {key, kind, meta, clauses} -> {key, {kind, meta, clauses}} end)}
-    else
-      _ -> {:error, {:debug_info_unavailable, module}}
-    end
-  end
+  defp read_definitions(module, beam), do: BeamDecoder.definitions(beam, module)
 
   @spec resolve_call(modules(), mfa(), list()) :: {:ok, call()} | {:error, reason()}
   def resolve_call(modules, {module, _, _} = site, arguments) do
