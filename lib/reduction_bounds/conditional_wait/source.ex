@@ -14,7 +14,7 @@ defmodule ReductionBounds.ConditionalWait.Source do
     defaults =
       Map.new(@default_callbacks, fn key ->
         {:v1, :def, _meta, clauses} = Module.get_definition(env.module, key)
-        {key, Enum.map(clauses, &normalize_clause/1)}
+        {key, normalize_clauses(clauses)}
       end)
 
     quote do
@@ -59,9 +59,18 @@ defmodule ReductionBounds.ConditionalWait.Source do
   end
 
   @spec resolve_call(modules(), mfa(), list()) :: {:ok, call()} | {:error, reason()}
-  def resolve_call(modules, {module, name, arity} = site, arguments) do
-    with {:ok, definitions} <- fetch_definitions(modules, module, :unresolved_caller),
-         {:ok, server, request} <- caller_call(definitions[{name, arity}], arguments) do
+  def resolve_call(modules, {module, _, _} = site, arguments) do
+    with {:ok, definitions} <- fetch_definitions(modules, module, :unresolved_caller) do
+      resolve_decoded_call(definitions, site, arguments)
+    end
+  end
+
+  # Keep the decoded-definition boundary available to the production proof.
+  @spec resolve_decoded_call(definitions(), mfa(), list()) :: {:ok, call()} | {:error, reason()}
+  def resolve_decoded_call(definitions, {_, name, arity} = site, arguments) do
+    definition = :maps.get({name, arity}, definitions, nil)
+
+    with {:ok, server, request} <- caller_call(definition, arguments) do
       {:ok, %{call_site: site, server: server, request: request}}
     end
   end
@@ -81,7 +90,7 @@ defmodule ReductionBounds.ConditionalWait.Source do
   end
 
   defp caller_call({:def, _, clauses}, arguments) do
-    case Enum.map(clauses, &normalize_clause/1) do
+    case normalize_clauses(clauses) do
       [clause] ->
         direct_call(clause, arguments)
 
@@ -136,28 +145,33 @@ defmodule ReductionBounds.ConditionalWait.Source do
   @spec clauses(definitions(), {atom(), arity()}, :def | :defp) :: list() | nil
   def clauses(definitions, key, kind) do
     case definitions[key] do
-      {^kind, _, clauses} -> Enum.map(clauses, &normalize_clause/1)
+      {^kind, _, clauses} -> normalize_clauses(clauses)
       _ -> nil
     end
   end
 
+  defp normalize_clauses([]), do: []
+
+  defp normalize_clauses([clause | rest]),
+    do: [normalize_clause(clause) | normalize_clauses(rest)]
+
   # Alpha-normalize compiler-expanded variables per clause and distinguish
   # literal tuples from syntax. Alias expansion has already taken place.
   defp normalize_clause({_meta, args, guards, body}) do
-    {nodes, _variables} = Enum.map_reduce([args, guards, body], %{}, &normalize/2)
+    {nodes, _variables} = normalize_list([args, guards, body], %{})
     List.to_tuple(nodes)
   end
 
   defp normalize({{:., _, [module, name]}, _, args}, variables) do
-    {[module, args], variables} = Enum.map_reduce([module, args], variables, &normalize/2)
+    {[module, args], variables} = normalize_list([module, args], variables)
     {{:remote, module, name, args}, variables}
   end
 
   defp normalize({name, meta, context}, variables)
        when is_atom(name) and is_list(meta) and is_atom(context) do
-    key = {name, context, meta[:version], meta[:counter]}
-    ordinal = Map.get(variables, key, map_size(variables))
-    {{:var, ordinal}, Map.put(variables, key, ordinal)}
+    key = {name, context, metadata(meta, :version), metadata(meta, :counter)}
+    ordinal = :maps.get(key, variables, map_size(variables))
+    {{:var, ordinal}, :maps.put(key, ordinal, variables)}
   end
 
   defp normalize({:{}, _, args}, variables) do
@@ -177,7 +191,20 @@ defmodule ReductionBounds.ConditionalWait.Source do
   end
 
   defp normalize(list, variables) when is_list(list),
-    do: Enum.map_reduce(list, variables, &normalize/2)
+    do: normalize_list(list, variables)
 
   defp normalize(literal, variables), do: {literal, variables}
+
+  # Walk proper compiler AST lists in order without protocol dispatch.
+  defp normalize_list([], variables), do: {[], variables}
+
+  defp normalize_list([head | tail], variables) do
+    {head, variables} = normalize(head, variables)
+    {tail, variables} = normalize_list(tail, variables)
+    {[head | tail], variables}
+  end
+
+  defp metadata([{key, value} | _], key), do: value
+  defp metadata([_ | tail], key), do: metadata(tail, key)
+  defp metadata([], _key), do: nil
 end

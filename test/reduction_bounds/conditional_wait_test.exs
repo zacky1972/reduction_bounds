@@ -1,6 +1,7 @@
 defmodule ReductionBounds.ConditionalWaitTest do
   use ExUnit.Case, async: false
 
+  alias ReductionBounds.ConditionalWait.Source
   alias ReductionBounds.Fixtures.OneSlotFIFO
   alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
   alias ReductionBounds.TestFixtures
@@ -210,6 +211,41 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
     assert result.status == :incomplete
     assert result.diagnostics == [:dynamic_server]
+  end
+
+  test "the decoded caller path preserves the guard and rejects reordered clauses" do
+    [_, caller_beam, _] = TestFixtures.one_slot_fifo_beams()
+
+    assert {:ok, {Caller, [debug_info: {:debug_info_v1, :elixir_erl, {:elixir_v1, data, _}}]}} =
+             :beam_lib.chunks(caller_beam, [:debug_info])
+
+    assert {{:check, 2}, :def, meta, [guarded, fallback]} =
+             List.keyfind(data.definitions, {:check, 2}, 0)
+
+    decoded = %{{:check, 2} => {:def, meta, [guarded, fallback]}}
+
+    assert Source.resolve_decoded_call(decoded, @site, [:target, 7]) ==
+             {:ok, %{call_site: @site, server: Service, request: {:check, :target, 7}}}
+
+    assert Source.resolve_decoded_call(decoded, @site, [:target, -1]) ==
+             {:error, :caller_does_not_issue_call}
+
+    reordered = %{{:check, 2} => {:def, meta, [fallback, guarded]}}
+
+    assert Source.resolve_decoded_call(reordered, @site, [:target, 7]) ==
+             {:error, :unsupported_call_site}
+
+    assert Source.resolve_decoded_call(%{}, @site, [:target, 7]) ==
+             {:error, :call_site_not_found}
+
+    assert {:ok, result} =
+             analyze({Caller, :missing, 2},
+               entry_states: [OneSlotFIFO.expectation(:idle).at_entry]
+             )
+
+    assert result.status == :incomplete
+    assert result.covered_interval == nil
+    assert result.diagnostics == [:call_site_not_found]
   end
 
   test "keeps scoped timing for absent or empirical pre-queue allowances and composes assumed bounds" do

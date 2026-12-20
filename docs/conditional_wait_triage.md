@@ -21,6 +21,12 @@ so the script continues to the other probes. The Lean test separately
 checks propositions about the translated definitions with the
 ReductionBounds axiom audit and with caching disabled.
 
+The findings below describe the #30 baseline. The [decoded caller proof
+in the verification guide](conditional_wait_verification.md#caller-proof-over-decoded-definitions)
+records the #34 follow-up. That follow-up replaces the Enumerable traversal
+on the caller path and checks the compiled resolver starting at the decoded
+definition map.
+
 ## Public API path
 
 | Stage | Operations and evidence |

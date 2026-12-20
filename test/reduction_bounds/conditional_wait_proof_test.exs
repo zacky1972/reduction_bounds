@@ -10,6 +10,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
   @moduletag timeout: 300_000
   @model Path.expand("../../lean/conditional_wait.lean", __DIR__)
   @proof Path.expand("../../lean/conditional_wait_api.lean", __DIR__)
+  @caller_proof Path.expand("../../lean/conditional_wait_caller.lean", __DIR__)
 
   test "the compiled wait API kernel preserves the FIFO model and report boundaries" do
     # The runner provides imports before the postlude. Include the same model
@@ -91,6 +92,31 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
         postlude_imports: ["Lynx.Servers.GenServer"]
       )
 
+    assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
+    assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
+  end
+
+  test "the compiled decoded caller resolver preserves bindings, clause order and call identity" do
+    {Source, beam, _file} = :code.get_object_code(Source)
+    proof = Translation.from_file!(@caller_proof)
+
+    suffixes =
+      for {function, arity} <- [
+            metadata: 2,
+            normalize: 2,
+            normalize_list: 2,
+            normalize_clauses: 1
+          ],
+          into: %{} do
+        {{Source, function, arity}, ~LEAN"partial_fixpoint"}
+      end
+
+    translation =
+      Translation.new(postludes: [proof], termination_suffixes: suffixes)
+      |> Translation.add(beam)
+      |> Translation.translate(Source, resolve_decoded_call: 3)
+
+    reports = Verification.verify!(translation, cache: false)
     assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
   end

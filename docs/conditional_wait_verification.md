@@ -68,3 +68,42 @@ possible further translation work are tracked in #30. See the
 [Lynx coverage investigation](conditional_wait_triage.md) for the
 production probes, the normalized call matcher proof, and the remaining
 OTP correspondence obligations.
+
+## Caller proof over decoded definitions
+
+The caller follow-up in #34 starts at the decoded definition map.
+`Source.resolve_call/3` reads BEAM and then calls
+`Source.resolve_decoded_call/3`. The Lean test translates the latter
+function and its actual normalization and extraction code with Lynx.
+The traversal uses direct recursion over compiler AST lists and reads
+variable metadata without Enumerable protocol dispatch or cutoffs.
+
+`lean/conditional_wait_caller.lean` checks the following properties.
+
+- Metadata lookup selects the first value for a compiler keyword key.
+  Variable normalization uses the name, context, version and counter.
+  Repeated references to the same key reuse its ordinal, and a map update
+  preserves the bindings for distinct keys. Clause normalization traverses
+  the clause list in order and starts with a fresh binding environment for
+  each clause.
+- For a decoded definition whose ordered normalized clauses have the
+  supported direct or guarded shape, resolution preserves the call site,
+  the literal target atom, and the original request ID and integer input.
+  The interval argument of the matched `GenServer.call/3` is
+  `:infinity`. For the supported guarded shape the call is only issued
+  on nonnegative integers. Lean also checks rejection of a missing
+  definition, a dynamic target and a fallback ordered before the guard.
+- End-to-end examples at the decoded AST boundary connect real normalization
+  to both call shapes. They quantify over the literal server and request
+  arguments, and exercise the distinction between two versions of the
+  same compiler variable and the irrelevance of line metadata. The general
+  direct and guarded normalization lemmas permit arbitrary compiler
+  identities under explicit binding witnesses. The extraction theorems
+  apply once the ordered normalized shape has been established.
+
+The target must name the intended service under stable local registration.
+The supplied decoded definitions must describe the deployed caller.
+BEAM decoding and that input correspondence belong to #33 and Lynx #103.
+Runtime FIFO service and reply correspondence belong to #35. A resolved
+caller alone supplies no FIFO coverage. The public API still checks the
+server and its deferred reply path before reporting a complete result.
