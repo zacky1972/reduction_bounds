@@ -75,8 +75,16 @@ defmodule ReductionBounds.ConditionalWaitTest do
     second = :gen_server.send_request(Service, {:check, :second, 12})
     assert_receive {:one_slot_fifo, {:entered, :second, %{holder: {:request, :first}}}}, 1_000
 
+    assert %{active: {:first, 11, first_from}, queue: queue} = :sys.get_state(service)
+    assert [{:second, 12, second_from}] = :queue.to_list(queue)
+    assert {caller, _first_tag} = first_from
+    assert {^caller, _second_tag} = second_from
+    assert caller == self()
+    refute first_from == second_from
+
     assert :ok = Service.complete(service, :first)
     assert_receive {:one_slot_fifo, {:granted, :second}}, 1_000
+    assert %{active: {:second, 12, ^second_from}} = :sys.get_state(service)
     assert :gen_server.wait_response(second, 0) == :timeout
     assert :gen_server.wait_response(first, 1_000) == {:reply, {:ok, 22}}
 

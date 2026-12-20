@@ -317,14 +317,23 @@ structure Corresponds (input : Input) (call : Call) (entry : Entry) : Prop where
 def Covers (result : Result) (entry : Entry) (wait : Wait) : Prop :=
   ∃ dep ∈ result.dependencies, dep.condition.Holds entry ∧ dep.wait = wait
 
+/-- The FIFO suffix alone suffices for wait accounting. No dispatch or
+pre-admission trace is required of a service refinement. -/
+theorem fifoRunWaitOrder (valid : Admissible call entry)
+    (run : Run call.replyTo (entryPhase call entry) events finish) :
+    observedWaits call.replyTo events ++ remainingWaits call.replyTo finish =
+      (dependenciesFor call entry).map Dependency.wait := by
+  rw [dependenciesAtEntry valid]
+  exact runWaits run
+
 /-- Exact order for each individual entry state, including the waits still
 outstanding in a finite prefix. A returned run has no remaining obligations. -/
 theorem entryWaitOrder (execution : Execution call entry) :
     observedWaits call.replyTo execution.fifoEvents ++
         remainingWaits call.replyTo execution.finish =
       (dependenciesFor call entry).map Dependency.wait := by
-  rw [dependenciesAtEntry execution.admissible]
-  simpa [Execution.fifoEvents, observedWaits, waitsAt] using runWaits execution.fifoRun
+  simpa [Execution.fifoEvents, observedWaits, waitsAt] using
+    fifoRunWaitOrder execution.admissible execution.fifoRun
 
 /-- The union over feasible entries may contain alternatives. Each required
 event still has a reported dependency whose condition holds in this execution. -/

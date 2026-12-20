@@ -27,6 +27,10 @@ records the #34 follow-up. That follow-up replaces the Enumerable traversal
 on the caller path and checks the compiled resolver starting at the decoded
 definition map.
 
+The [OTP service refinement](conditional_wait_verification.md#otp-service-refinement-from-fifo-entry)
+records the #35 follow-up, including the checked callback and receipt
+equations, their assumptions, and the remaining service grammar boundary.
+
 ## Public API path
 
 | Stage | Operations and evidence |

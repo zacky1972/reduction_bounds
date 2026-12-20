@@ -107,3 +107,59 @@ BEAM decoding and that input correspondence belong to #33 and Lynx #103.
 Runtime FIFO service and reply correspondence belong to #35. A resolved
 caller alone supplies no FIFO coverage. The public API still checks the
 server and its deferred reply path before reporting a complete result.
+
+## OTP service refinement from FIFO entry
+
+The #35 check starts with resolved service definitions, a feasible FIFO
+entry snapshot and a stable local registration. The test requires the
+unchanged compiled #23 fixture to pass the production service and reply
+matcher. It then translates the fixture's Core `handle_call/3` and its
+reachable helper code with Lynx. The proof uses that code to establish the
+following correspondence.
+
+| Service behavior | Checked correspondence |
+| --- | --- |
+| Open admission or release a held request | The callback passes the whole request, including its original `from`, to `enter/2`. Entry observes the pre-append snapshot and appends that same request before attempting to grant the slot. |
+| Initialization holds the slot, the slot is idle, or a job is already active | Grant-next leaves a busy slot alone. When idle with queued work, grant-next takes the head and installs that exact request in the active slot. Releasing initialization makes the slot available and invokes grant-next. |
+| Completion of the active request | The callback sends the deferred reply using the `from` stored in that active request, independently of the controller's `from`. The send precedes granting the next slot. The local normal-reply model sends the original reference tag to the original caller's mailbox. |
+| Receipt | The Lynx GenServer selector accepts an ordinary reply in that mailbox only when its tag is the awaited reference. The trace theorem distinguishes send from receipt. |
+
+The proof runner replaces the single observation-only `Enum.map/2` in
+`enter/2` with `:lists.map/2` over the proper list from `:queue.to_list/1`,
+with the function argument moved to the Erlang position. It checks the
+translated projection on a singleton queue. The OTP queue calls and both
+observer and deferred reply sends remain in the translated equations.
+The runtime fixture BEAM is unchanged, and the proof uses no cutoffs.
+The callback equations cover this accepted fixture with its actual observer
+tag and multiplier. The trace refinement is independent of the observer
+tag and is parameterized by the multiplier. There is no universal Lean
+proof of the analyzer's service grammar for arbitrary decoded modules.
+
+The bridge treats `:queue` as an opaque queue with its public FIFO
+contract. Insertion appends the entire encoded request, and removal of
+the head returns that request and the queue of remaining requests.
+`QueueContract` records those assumptions using `:queue.to_list/1` as
+the view. The callback lemmas and that contract connect the encoded
+callbacks to the runtime transitions. The trace proof assumes serialized
+callback state changes, fresh reply identities, and normal local
+infinite-timeout calls. It does not establish liveness, handle server
+crashes or forged replies, or justify the decoder's correspondence to
+deployed code (#33). The same-caller regression uses OTP request IDs to
+exercise reply selection and observes the original `from` in both the
+pending queue and the active slot. A separate analyzer regression rejects
+a service that substitutes the control caller's reply destination.
+
+For every finite admitted runtime trace, `traceFromEntry` produces a
+#25 FIFO run. `traceWaitOrder` accounts for both observed waits and waits
+still outstanding. `traceCarriesOriginal` keeps the entire original
+request through queueing and activation and relates the sent reply to that
+request. `returnedTraceEndsWithMatchingReply` requires the matching
+receipt as the last event of a returning trace. Later admissions only
+append and cannot overtake the target. The proof begins at FIFO entry
+and leaves both #28 pre-FIFO phases uncovered. Deployment timing and
+schedule regression work remain in #29 and #31.
+
+```sh
+mix test.lean test/reduction_bounds/conditional_wait_otp_proof_test.exs
+mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/one_slot_fifo_test.exs
+```
