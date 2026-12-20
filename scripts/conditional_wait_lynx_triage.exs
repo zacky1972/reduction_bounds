@@ -1,5 +1,5 @@
 alias ReductionBounds.ConditionalWait
-alias ConditionalWait.{FIFO, Result, Source}
+alias ConditionalWait.{Adapter, FIFO, Options, Result, Source}
 alias ReductionBounds.Fixtures.OneSlotFIFO.Service
 
 [{snippet, beam}] =
@@ -31,9 +31,10 @@ minimal = [
 
 production = [
   {ReductionBounds, :analyze_conditional_wait, 2},
-  {ConditionalWait, :normalize_options, 1},
+  {Options, :normalize, 1},
   {Source, :read_modules, 1},
   {Source, :read_definitions, 2},
+  {Source, :caller_definitions, 2},
   {Source, :resolve_call, 3},
   {Source, :caller_call, 2},
   {Source, :normalize_clause, 1},
@@ -42,7 +43,7 @@ production = [
   {Source, :resolve_reply, 2},
   {FIFO, :check, 3},
   {FIFO, :completion?, 1},
-  {ConditionalWait, :finish_result, 3},
+  {Adapter, :report, 2},
   {Result, :finish, 8},
   {Service, :init, 1},
   {Service, :handle_call, 3}

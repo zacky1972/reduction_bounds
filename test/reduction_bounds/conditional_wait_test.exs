@@ -150,12 +150,14 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
   test "fails closed for unresolved input, direct replies, and failing caller guards" do
     [_, caller_beam, server_beam] = TestFixtures.one_slot_fifo_beams()
+    {:ok, {Caller, stripped_caller}} = :beam_lib.strip(caller_beam)
     {:ok, {Service, stripped_server}} = :beam_lib.strip(server_beam)
     idle = OneSlotFIFO.expectation(:idle).at_entry
 
     for {options, diagnostic} <- [
           {[beam_binaries: [caller_beam]], {:unresolved_server, Service}},
           {[beam_binaries: [server_beam]], {:unresolved_caller, Caller}},
+          {[beam_binaries: [stripped_caller, server_beam]], {:debug_info_unavailable, Caller}},
           {[beam_binaries: [caller_beam, stripped_server]], {:debug_info_unavailable, Service}},
           {[arguments: [:target, 0]], :unsupported_reply_path},
           {[arguments: [:target, -1]], :caller_does_not_issue_call},

@@ -47,7 +47,7 @@ The test translates the current build's BEAM on each run. Rerun the checks
 after source, optimizer, runtime or translator changes.
 
 Full source-to-model correspondence remains a separate proof obligation.
-In the locked toolchain, a direct translation probe of the BEAM reader
+On the #27 baseline, a direct translation probe of the BEAM reader
 reaches an unsupported OTP conversion via `:beam_lib.info/1` and
 `:filename.rootname/2`. To repeat the translation probe:
 
@@ -200,3 +200,50 @@ the Enumerable and keyword translation cycles seen in #30. Its
 deduplication and predecessor membership searches are quadratic in the
 worst case. This check leaves BEAM-to-deployment correspondence to #33
 and public API composition to #37.
+
+## Composition at the public API boundary
+
+The #37 proof in `lean/conditional_wait_public.lean` runs in
+`mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs`.
+It checks the compiled `ConditionalWait.analyze_with/5` reached by
+`ReductionBounds.analyze_conditional_wait/2`. The public wrapper supplies
+`Source.read_modules/1`, `Source.caller_definitions/2`, and
+`Source.resolve_reply/2`. The Lean function applies the translated
+analysis to those same function identities and states their results as
+dispatcher premises. The translation includes the production normalizer,
+decoded caller resolver, branch selection, report construction, and
+aggregation. It uses the axiom audit without translation cutoffs.
+
+| Stage | Obligation used by the composition |
+| --- | --- |
+| #33 BEAM indexing and decoding | Accepted binaries must map to their module identities and the actual decoded definitions used by resolution. Those definitions must describe the deployed caller and server. The decoder and deployed-code correspondence remain premises. |
+| #34 caller and destination | For the supported direct caller or a supported guarded caller whose guard holds, the checked resolver preserves the site, literal local service name, original request ID and integer input. The literal name must keep resolving to the server that executes the trace. |
+| #35 OTP execution | The matched service/reply check must succeed and the runtime execution must follow the checked FIFO transitions, with fresh reply identities and the original `from`. The callback correspondence is for the accepted #23 fixture under the OTP FIFO queue contract, serialized callback updates, and normal local infinite-timeout calls. For other service code, the API proof requires the same trace correspondence. |
+| #36 public result | Accepted normalization feeds the supplied snapshots and timing contract to the adapter. Each feasible entry must be represented among the caller's snapshots. The identity encoding is canonical and injective. Deduplication and aggregation keep an applicable dependency for every required modeled wait of the actual FIFO trace. |
+
+`publicCoverage` relates the returned dependency union to all waits
+observed or still pending in the FIFO trace. `publicEndpoint` proves that
+a returning trace ends in receipt of the original matching reply.
+The covered interval begins at FIFO entry. A request for
+`:call_send_to_reply` returns incomplete status and lists both
+`:delivery_and_dispatch` and `:dispatch_to_fifo_entry` as uncovered,
+while retaining the FIFO guarantee from #28. A whole-call timing bound
+uses the maximum of valid per-entry FIFO bounds plus a separate valid
+assumed upper bound on the pre-FIFO interval. The result still shows
+both uncovered pre-FIFO phases. Absent and empirical allowances give no
+whole-call upper bound. Deployment timing is tracked in #29.
+
+The proof checks that invalid options return `{:error, :invalid_options}`
+and that errors from indexing, definition lookup, caller resolution or
+reply resolution produce incomplete reports with the corresponding
+diagnostic and no covered interval. A resolved call with no entry
+snapshots likewise returns an incomplete report. Public regressions
+exercise these paths with OTP and the supplied BEAM binaries.
+
+The [#33 rerun](conditional_wait_triage.md#issue-33-rerun-on-the-pinned-lynx-revision)
+uses the Lynx commit that implements `:erlang.list_to_binary/1` for
+[#103](https://github.com/josevalim/lynx/issues/103). On OTP 28.3.3, the
+pinned translator reaches `:file.native_name_encoding/0` when traversing
+the OTP filename path. The decoding contract still supplies the module
+identities and definitions to the #37 theorem, with the separate premise
+that the input binaries describe the deployed code.

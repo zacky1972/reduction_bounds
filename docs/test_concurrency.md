@@ -5,6 +5,13 @@ job budget. The provisional default budget remains 2; it has not been calibrated
 scheduling, while the job budget controls aggregate verification invocations.
 Neither setting changes Lean's own thread count.
 
+`mix test.integration` defaults to two concurrent ExUnit cases. At a
+24-case limit with two Lean jobs, the #33 Lynx revision reproduced
+verification timeouts while requests were waiting for admission. The
+lower integration case limit reduces that contention. An explicit
+`--max-cases N` overrides it for a measured workload. The public
+60-second deadline still includes queue time.
+
 The later [reference-Mac calibration](baselines/issue8-mac-job-calibration.md)
 supports an initial profile of 4 jobs with 2 Lean threads on the measured M2 Max.
 This does not change the portable fallback or establish a universal optimum.

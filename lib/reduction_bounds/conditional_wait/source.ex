@@ -60,9 +60,14 @@ defmodule ReductionBounds.ConditionalWait.Source do
 
   @spec resolve_call(modules(), mfa(), list()) :: {:ok, call()} | {:error, reason()}
   def resolve_call(modules, {module, _, _} = site, arguments) do
-    with {:ok, definitions} <- fetch_definitions(modules, module, :unresolved_caller) do
+    with {:ok, definitions} <- caller_definitions(modules, module) do
       resolve_decoded_call(definitions, site, arguments)
     end
+  end
+
+  @spec caller_definitions(modules(), module()) :: {:ok, definitions()} | {:error, reason()}
+  def caller_definitions(modules, module) do
+    fetch_definitions(modules, module, :unresolved_caller)
   end
 
   # Keep the decoded-definition boundary available to the production proof.

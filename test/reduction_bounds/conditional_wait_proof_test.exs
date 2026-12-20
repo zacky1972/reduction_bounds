@@ -14,6 +14,8 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
   @adapter_proof Path.expand("../../lean/conditional_wait_adapter.lean", __DIR__)
   @options_proof Path.expand("../../lean/conditional_wait_options.lean", __DIR__)
   @caller_proof Path.expand("../../lean/conditional_wait_caller.lean", __DIR__)
+  @runtime_proof Path.expand("../../lean/conditional_wait_otp.lean", __DIR__)
+  @public_proof Path.expand("../../lean/conditional_wait_public.lean", __DIR__)
 
   test "the compiled wait API kernel preserves the FIFO model and report boundaries" do
     # The runner provides imports before the postlude. Include the same model
@@ -43,7 +45,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
   end
 
-  test "the compiled public adapter preserves supplied entry states and their waits" do
+  test "the compiled public analysis composes decoded resolution, FIFO traces and report coverage" do
     model = Translation.from_file!(@model)
     <<"import Std\n", statements::binary>> = model.source
     model = %{model | source: statements, span: {2, 1}}
@@ -57,7 +59,11 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
       {Options, :collect, 3},
       {Options, :binaries?, 1},
       {Options, :entries?, 2},
-      {Options, :predecessors?, 3}
+      {Options, :predecessors?, 3},
+      {Source, :metadata, 2},
+      {Source, :normalize, 2},
+      {Source, :normalize_list, 2},
+      {Source, :normalize_clauses, 1}
     ]
 
     translation =
@@ -66,13 +72,14 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
           model,
           Translation.from_file!(@proof),
           Translation.from_file!(@adapter_proof),
-          Translation.from_file!(@options_proof)
+          Translation.from_file!(@options_proof),
+          Translation.from_file!(@caller_proof),
+          Translation.from_file!(@runtime_proof),
+          Translation.from_file!(@public_proof)
         ],
         termination_suffixes: Map.new(recursive, &{&1, ~LEAN"partial_fixpoint"})
       )
-      |> Translation.translate(Adapter, report: 2, reject: 4)
-      |> Translation.translate(Options, normalize: 1)
-      |> Translation.translate(ConditionalWait, report_options: 1)
+      |> Translation.translate(ConditionalWait, analyze_with: 5)
 
     reports =
       Verification.verify!(translation,

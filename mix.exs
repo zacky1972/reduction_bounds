@@ -145,7 +145,7 @@ defmodule ReductionBounds.MixProject do
   def aliases do
     [
       "test.lean": ["test --only lean"],
-      "test.integration": ["test --only integration"],
+      "test.integration": ["test --only integration --max-cases 2"],
       "test.all": ["test --include lean --include integration"],
       check: [
         "hex.audit",
@@ -197,7 +197,9 @@ defmodule ReductionBounds.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:spellweaver, "~> 0.1.8", only: [:dev, :test], runtime: false},
-      {:lynx, "~> 0.4.0"},
+      {:lynx,
+       git: "https://github.com/josevalim/lynx.git",
+       ref: "8cc881a7ad25836c5201a5960a05cea61b85e5c1"},
       {:circular_buffer,
        git: "https://github.com/elixir-toniq/circular_buffer.git", tag: "v1.1.0", only: :test}
     ]

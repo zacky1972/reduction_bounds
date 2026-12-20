@@ -1,6 +1,6 @@
 # Maintaining Lean and Lynx toolchains
 
-The resolved Lynx Hex package's `lean-toolchain` file specifies the required Lean version.
+The resolved Lynx dependency's `lean-toolchain` file specifies the required Lean version.
 Updating Elan and installing a Lean toolchain are separate operations.
 
 ## Release compatibility
@@ -13,9 +13,11 @@ Lean 4.36.0. The Mix version constraint admits other Elixir 1.x releases from
 1.20 onward. Consult the release checks for the combinations actually tested.
 Standalone BEAM releases are outside the supported execution context.
 
-ReductionBounds accepts Lynx 0.4.x. Install the Lean version named in the
-resolved Lynx package, since a consuming application resolves dependencies
-independently of this repository's lockfile.
+The repository pins Lynx to the Git revision used by the #33 BEAM reader
+probes. Install the Lean version named in that checkout's
+`lean-toolchain`. Hex packages require a published Hex dependency, so a
+ReductionBounds Hex release requires switching the Git pin to a published
+Lynx version and rerunning the release checks.
 
 ## Updating Elan
 
@@ -52,7 +54,7 @@ Review and commit the resulting `mix.lock` changes after checking
 compatibility with your project. Installing a newer Lean toolchain alone
 does not update Lynx or verify compatibility with ReductionBounds.
 
-The Lynx Hex version recorded in `mix.lock` is integrated through
+The Lynx revision recorded in `mix.lock` is integrated through
 the translation adapter, which uses Lynx's Core translation and module
 assembly interfaces. The runner adapter uses the Lynx Lake executable and
 its JSON verification protocol. Public report types reference

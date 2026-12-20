@@ -21,7 +21,8 @@ so the script continues to the other probes. The Lean test separately
 checks propositions about the translated definitions with the
 ReductionBounds axiom audit and with caching disabled.
 
-The findings below describe the #30 baseline. The [decoded caller proof
+The original #30 results are recorded in the public API path and minimal
+failure tables below. The [decoded caller proof
 in the verification guide](conditional_wait_verification.md#caller-proof-over-decoded-definitions)
 records the #34 follow-up. That follow-up replaces the Enumerable traversal
 on the caller path and checks the compiled resolver starting at the decoded
@@ -34,6 +35,78 @@ equations, their assumptions, and the remaining service grammar boundary.
 The [public normalization and aggregation proof](conditional_wait_verification.md#public-option-normalization-and-aggregation)
 records the #36 follow-up. It checks the new adapter used by the API
 before and after the source-resolution boundary.
+
+## Issue #33 rerun on the pinned Lynx revision
+
+After #37, the dependency points to Lynx commit
+[`8cc881a7ad25836c5201a5960a05cea61b85e5c1`](https://github.com/josevalim/lynx/commit/8cc881a7ad25836c5201a5960a05cea61b85e5c1)
+with the [Lynx #103](https://github.com/josevalim/lynx/issues/103) fix. The
+application version still reports 0.4.0. The rerun used Linux x86-64,
+Elixir 1.21.0-rc.0, OTP 28.3.3 and Lean 4.36.0.
+
+```sh
+mix deps.get
+git -C deps/lynx rev-parse HEAD
+MIX_ENV=test mix run --no-start scripts/conditional_wait_lynx_triage.exs \
+  binary beam_info debug_info \
+  ReductionBounds.ConditionalWait.Source.read_modules/1 \
+  ReductionBounds.ConditionalWait.Source.read_definitions/2 \
+  ReductionBounds.ConditionalWait.Source.caller_definitions/2 \
+  ReductionBounds.ConditionalWait.Source.resolve_reply/2 \
+  ReductionBounds.analyze_conditional_wait/2
+```
+
+| Probe | OTP or translation result |
+| --- | --- |
+| `binary` | OTP returns `"ABC"` and Lynx assembles one Lean module. |
+| `beam_info` | OTP returns the snippet's module identity. Lynx stops at `:file.native_name_encoding/0` through `:filename.rootname/2`. |
+| `debug_info` | OTP returns Elixir debug info with the expected module and a definition list. Lynx stops at the same BIF. |
+| `Source.read_modules/1` and `ReductionBounds.analyze_conditional_wait/2` | Translation reaches the same BIF through the production `:beam_lib.info/1` call. |
+| `Source.read_definitions/2`, `Source.caller_definitions/2` and `Source.resolve_reply/2` | Translation reaches the same BIF through the production `:beam_lib.chunks/2` call. |
+
+The new first diagnostic is at `filename.erl:1110`. The static call graph
+includes the filename clauses of `beam_lib:beam_filename/1` at
+`beam_lib.erl:1335`. In the checked OTP source, the binary clause returns
+its input directly. This is evidence for a binary-only reachability
+argument. The public proof would need to carry the binary invariant from
+option validation through the module index and definition lookup for all
+admitted inputs, including malformed binaries. The rerun used no cutoffs
+and stopped before Lean elaboration for the blocked reader probes.
+Further BEAM-path barriers beyond this diagnostic remain unmeasured.
+The unfiltered rerun also reproduces the independent Enumerable cycle
+in `FIFO.check/3` via `Enum.map/2` and the Range/IO/Enum cycle in
+`FIFO.completion?/1`. Those affect the service matcher after decoding.
+
+### Decoding contract and remaining obligations
+
+- **Module index.** For a successful read of supplied BEAM binaries, each
+  index key must be the module identity decoded from its bytes, and the
+  value must be that same binary. Duplicate identities and unreadable
+  binaries must yield the analyzer's existing diagnostics.
+- **Definitions.** For an indexed module, the `Dbgi` chunk must yield
+  `debug_info_v1` with backend `:elixir_erl` and an `:elixir_v1`
+  definition list bearing the same module identity. The definition map
+  must preserve each compiler key and its kind, metadata and ordered
+  clauses. A missing module, absent chunk or mismatched format must fail
+  closed. OTP regressions cover the accepted caller and server fixture,
+  duplicate and unreadable input, missing modules, and stripped caller and
+  server debug info. The public report for these failures has no covered
+  interval or wait dependencies.
+- **Proof.** Check the byte-to-identity and byte-to-definitions equations
+  against OTP on the supported input fragment, including the malformed
+  inputs covered by the contract. The OTP implementation also contains
+  container decompression and external term decoding paths whose
+  correspondence must be established wherever the fragment uses them.
+  A separately justified binary decoder can satisfy the same contract.
+- **Deployment.** Supply a separate witness that the binaries describe
+  the running caller and the registered service. A correct decoder
+  establishes what the supplied bytes contain. The deployment and
+  registration premises belong to the public composition in
+  [#37](conditional_wait_verification.md#composition-at-the-public-api-boundary).
+  That composition retains #28's scope from FIFO entry through receipt
+  of the matching reply.
+
+Issue #33 remains open pending the decoder correspondence.
 
 ## Public API path
 
@@ -105,12 +178,9 @@ encountered.
 
 ## Upstream and remaining proof obligations
 
-- [Lynx #103](https://github.com/josevalim/lynx/issues/103) already
-  tracks the missing BIF. Implementing it would clear this observed
-  diagnostic. The focused regression should distinguish a bare binary
-  (badarg) from a list with a binary tail (accepted), in addition to
-  checking a nested iolist. Rerun both BEAM probes after a fix to expose
-  any subsequent blockers.
+- [Lynx #103](https://github.com/josevalim/lynx/issues/103) tracked
+  the missing BIF on the #30 baseline. The pinned-revision rerun above
+  records the next translation diagnostic.
 - [Lynx #17](https://github.com/josevalim/lynx/issues/17),
   [#51](https://github.com/josevalim/lynx/issues/51), and
   [#63](https://github.com/josevalim/lynx/issues/63) are prior reports
