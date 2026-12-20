@@ -1,0 +1,279 @@
+defmodule ReductionBounds.ConditionalWaitTest do
+  use ExUnit.Case, async: false
+
+  alias ReductionBounds.Fixtures.OneSlotFIFO
+  alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
+  alias ReductionBounds.TestFixtures
+
+  @site {Caller, :check, 2}
+  @fixture Path.expand("../fixtures/one_slot_fifo.ex", __DIR__)
+
+  test "matches the fixture's busy, idle, and queued expectations and the deferred reply" do
+    for scenario <- [:initializing, :idle, :queued] do
+      expected = OneSlotFIFO.expectation(scenario)
+
+      assert {:ok, result} = analyze(entry_states: [expected.at_entry])
+      assert result.status == :complete
+      assert result.call_site == expected.call_site
+      assert result.server == expected.server
+      assert result.request == {:check, :target, 7}
+      assert result.reply == %{kind: :deferred, destination: :original_from}
+      assert result.covered_interval == expected.interval
+      assert result.uncovered_phases == []
+      assert result.diagnostics == []
+      assert [entry] = result.cases
+
+      assert Map.take(entry, [:at_entry, :admission_waits, :reply_wait]) ==
+               Map.take(expected, [:at_entry, :admission_waits, :reply_wait])
+
+      assert List.last(entry.dependencies) == %{condition: :always, event: expected.reply_wait}
+    end
+  end
+
+  test "retains every feasible predecessor and states the condition for each wait" do
+    states = Enum.map([:initializing, :idle, :queued], &OneSlotFIFO.expectation(&1).at_entry)
+    assert {:ok, result} = analyze(entry_states: states)
+    assert result.status == :complete
+
+    assert result.dependencies == [
+             %{condition: :initialization_holds_slot, event: {:released, :initialization}},
+             %{condition: :always, event: {:reply_received, :target}},
+             %{condition: {:active, :active}, event: {:completed, :active}},
+             %{condition: {:queued, :first}, event: {:completed, :first}},
+             %{condition: {:queued, :second}, event: {:completed, :second}}
+           ]
+
+    assert Enum.map(result.cases, & &1.at_entry) == states
+  end
+
+  test "immediate and held admission give the same FIFO guarantee and expose the whole-call gap" do
+    idle = OneSlotFIFO.expectation(:idle)
+    immediate = observed_idle_entry(false)
+    held = observed_idle_entry(true)
+    assert immediate == held and held == idle.at_entry
+
+    assert {:ok, fifo} = analyze(entry_states: [immediate])
+    assert {:ok, whole} = analyze(entry_states: [held], interval: :call_send_to_reply)
+
+    assert whole.status == :incomplete
+    assert whole.diagnostics == [:uncovered_pre_queue_interval]
+    assert whole.uncovered_phases == [:delivery_and_dispatch, :dispatch_to_fifo_entry]
+    assert whole.covered_interval == fifo.covered_interval
+    assert whole.dependencies == fifo.dependencies
+    assert whole.cases == fifo.cases
+  end
+
+  test "resolves a different statically registered target from its supplied code" do
+    renamed = ReductionBounds.ConditionalWaitTest.Renamed
+
+    beams =
+      compile_variant(renamed, fn source ->
+        source
+        |> String.replace("input * 2", "input * 3")
+        |> String.replace(~r/\binput\b/, "payload")
+      end)
+
+    caller = Module.concat(renamed, "Caller")
+    server = Module.concat(renamed, "Service")
+    idle = OneSlotFIFO.expectation(:idle).at_entry
+
+    assert {:ok, result} =
+             analyze({caller, :check, 2}, beam_binaries: beams, entry_states: [idle])
+
+    assert result.status == :complete
+    assert result.server == server
+    assert result.reply.destination == :original_from
+  end
+
+  test "marks a changed reply destination and a changed queue operation incomplete" do
+    wrong_reply = ReductionBounds.ConditionalWaitTest.WrongReply
+    changed_queue = ReductionBounds.ConditionalWaitTest.ChangedQueue
+    idle = OneSlotFIFO.expectation(:idle).at_entry
+
+    wrong_reply_beams =
+      compile_variant(wrong_reply, fn source ->
+        source
+        |> String.replace(
+          "handle_call({:complete, id}, _from, %{active: {id, input, caller}}",
+          "handle_call({:complete, id}, control_from, %{active: {id, input, _caller}}"
+        )
+        |> String.replace("GenServer.reply(caller,", "GenServer.reply(control_from,")
+      end)
+
+    [
+      {:unsupported_reply_path, wrong_reply, wrong_reply_beams},
+      {:unsupported_fifo_service, changed_queue,
+       compile_variant(changed_queue, &String.replace(&1, ":queue.in(", ":queue.in_r("))}
+    ]
+    |> Enum.each(fn {reason, variant, beams} ->
+      assert {:ok, result} =
+               analyze({Module.concat(variant, "Caller"), :check, 2},
+                 beam_binaries: beams,
+                 entry_states: [idle]
+               )
+
+      assert result.status == :incomplete
+      assert result.diagnostics == [reason]
+      assert result.covered_interval == nil
+      assert result.reply == nil
+    end)
+  end
+
+  test "fails closed for unresolved input, direct replies, and failing caller guards" do
+    [_, caller_beam, server_beam] = TestFixtures.one_slot_fifo_beams()
+    {:ok, {Service, stripped_server}} = :beam_lib.strip(server_beam)
+    idle = OneSlotFIFO.expectation(:idle).at_entry
+
+    for {options, diagnostic} <- [
+          {[beam_binaries: [caller_beam]], {:unresolved_server, Service}},
+          {[beam_binaries: [server_beam]], {:unresolved_caller, Caller}},
+          {[beam_binaries: [caller_beam, stripped_server]], {:debug_info_unavailable, Service}},
+          {[arguments: [:target, 0]], :unsupported_reply_path},
+          {[arguments: [:target, -1]], :caller_does_not_issue_call},
+          {[beam_binaries: [caller_beam, caller_beam]], {:duplicate_module, Caller}},
+          {[beam_binaries: [<<0>>]], :unreadable_beam}
+        ] do
+      assert {:ok, result} = analyze(Keyword.put(options, :entry_states, [idle]))
+      assert result.status == :incomplete
+      assert result.covered_interval == nil
+      assert result.dependencies == []
+      assert result.diagnostics == [diagnostic]
+    end
+
+    assert {:ok, result} = analyze([])
+    assert result.diagnostics == [:missing_entry_states]
+    assert result.status == :incomplete
+  end
+
+  test "a custom callback that can reset the queue defeats coverage for the service" do
+    name = ReductionBounds.ConditionalWaitTest.ResetsQueue
+
+    beams =
+      compile_variant(name, fn source ->
+        String.replace(
+          source,
+          "  defp observe(state, event)",
+          "  @impl GenServer\n" <>
+            "  def handle_info(:reset, state), do: {:noreply, %{state | queue: :queue.new()}}\n\n" <>
+            "  defp observe(state, event)"
+        )
+      end)
+
+    assert {:ok, result} =
+             analyze({Module.concat(name, "Caller"), :check, 2},
+               beam_binaries: beams,
+               entry_states: [OneSlotFIFO.expectation(:queued).at_entry]
+             )
+
+    assert result.status == :incomplete
+    assert result.diagnostics == [:unsupported_fifo_service]
+    assert result.covered_interval == nil
+  end
+
+  test "a dynamic target cannot receive a complete result even when its value is supplied" do
+    name = ReductionBounds.ConditionalWaitTest.Dynamic
+
+    [{^name, caller}] =
+      Code.compile_string("""
+      defmodule #{inspect(name)} do
+        @compile :debug_info
+        def check(server, input), do: GenServer.call(server, {:check, :target, input}, :infinity)
+      end
+      """)
+
+    assert {:ok, result} =
+             analyze({name, :check, 2},
+               beam_binaries: [caller | TestFixtures.one_slot_fifo_beams()],
+               arguments: [Service, 7],
+               entry_states: [OneSlotFIFO.expectation(:idle).at_entry]
+             )
+
+    assert result.status == :incomplete
+    assert result.diagnostics == [:dynamic_server]
+  end
+
+  test "keeps scoped timing for absent or empirical pre-queue allowances and composes assumed bounds" do
+    states = Enum.map([:initializing, :idle, :queued], &OneSlotFIFO.expectation(&1).at_entry)
+    fifo = %{initialization: 30, predecessor: 12, target: 10, handoff_and_reply: 5}
+
+    for pre <- [nil, {:empirical, 9}, {:assumed_upper_bound, 9}] do
+      assert {:ok, result} =
+               analyze(
+                 entry_states: states,
+                 interval: :call_send_to_reply,
+                 timing: [fifo: fifo, pre_queue: pre]
+               )
+
+      assert result.status == :incomplete
+      assert result.timing.fifo_upper_bound == {:assumed_upper_bound, 51}
+      assert result.timing.fifo_assumptions == fifo
+      assert result.timing.pre_queue_allowance == pre
+
+      assert result.timing.requested_upper_bound ==
+               if(pre == {:assumed_upper_bound, 9}, do: {:assumed_upper_bound, 60}, else: nil)
+    end
+
+    assert {:ok, idle} = analyze(entry_states: [Enum.at(states, 1)], timing: [fifo: fifo])
+    assert idle.timing.requested_upper_bound == {:assumed_upper_bound, 15}
+  end
+
+  test "rejects malformed entry assumptions and timing options" do
+    for options <- [
+          [entry_states: [%{holder: :idle, queued: [:first]}]],
+          [entry_states: [%{holder: :initialization, queued: [:first, :first]}]],
+          [entry_states: [%{holder: {:request, :target}, queued: []}]],
+          [entry_states: [%{holder: {:request, :first}, queued: [:first]}]],
+          [entry_states: [%{holder: :initialization, queued: [:first | :rest]}]],
+          [entry_states: [%{holder: :idle, queued: []} | :rest]],
+          [beam_binaries: [<<0>> | :rest]],
+          [interval: :unknown],
+          [timing: [pre_queue: {:empirical, -1}]]
+        ] do
+      assert {:error, :invalid_options} = analyze(options)
+    end
+  end
+
+  defp analyze(options), do: analyze(@site, options)
+
+  defp analyze(site, options) do
+    ReductionBounds.analyze_conditional_wait(
+      site,
+      Keyword.merge(
+        [beam_binaries: TestFixtures.one_slot_fifo_beams(), arguments: [:target, 7]],
+        options
+      )
+    )
+  end
+
+  defp compile_variant(name, change) do
+    @fixture
+    |> File.read!()
+    |> String.replace("ReductionBounds.Fixtures.OneSlotFIFO", inspect(name))
+    |> change.()
+    |> Code.compile_string()
+    |> Enum.map(&elem(&1, 1))
+  end
+
+  defp observed_idle_entry(hold?) do
+    admission = if hold?, do: {:hold, :target}, else: :open
+    service = start_supervised!({Service, observer: self(), admission: admission})
+    assert :ok = Service.release_initialization(service)
+    assert_receive {:one_slot_fifo, {:released, :initialization}}, 1_000
+    caller = Task.async(fn -> Caller.check(:target, 7) end)
+    assert_receive {:one_slot_fifo, {:dispatched, :target}}, 1_000
+
+    if hold? do
+      assert Service.complete(service, :target) == {:error, :not_active}
+      refute_received {:one_slot_fifo, {:entered, :target, _}}
+      assert :ok = Service.open_admission(service)
+    end
+
+    assert_receive {:one_slot_fifo, {:entered, :target, entry}}, 1_000
+    assert_receive {:one_slot_fifo, {:granted, :target}}, 1_000
+    assert :ok = Service.complete(service, :target)
+    assert_receive {:one_slot_fifo, {:completed, :target}}, 1_000
+    assert Task.await(caller) == {:ok, 14}
+    assert :ok = stop_supervised(Service)
+    entry
+  end
+end

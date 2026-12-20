@@ -1274,6 +1274,22 @@ defmodule ReductionBounds do
     end
   end
 
+  @doc """
+  Analyzes the waits of a single synchronous GenServer call in the supported
+  one-slot FIFO fragment using Elixir BEAM debug information.
+
+  Pass the caller MFA, the caller and service BEAM binaries, the concrete
+  caller arguments, and a covering list of feasible FIFO entry states.
+  Use `:queue_entry_to_reply` for the FIFO guarantee or `:call_send_to_reply`
+  to also request the pre-queue interval. See the conditional wait guide for
+  the recognized code shape, result fields, and optional timing contracts.
+  """
+  @spec analyze_conditional_wait({module(), atom(), 2}, keyword()) ::
+          {:ok, ReductionBounds.ConditionalWait.result()} | {:error, :invalid_options}
+  def analyze_conditional_wait(call_site, options) do
+    ReductionBounds.ConditionalWait.analyze(call_site, options)
+  end
+
   defp verify_rpc_candidate(target, candidate, postludes, options) do
     with {:ok, translation} <- prepare_translation(postludes, [], %{}) do
       case verify_targets(translation, [target], options, candidate.source) do

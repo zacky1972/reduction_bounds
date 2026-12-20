@@ -1,10 +1,12 @@
 ExUnit.start(exclude: [:lean, :integration])
-Code.require_file("fixtures/one_slot_fifo.ex", __DIR__)
 Code.require_file("support/mailbox_support.ex", __DIR__)
 
 defmodule ReductionBounds.TestFixtures do
   [{module, beam}] = Code.compile_file(Path.expand("fixtures/bounded_counter.ex", __DIR__))
   @bounded_counter {module, beam}
+
+  @fifo_modules Code.compile_file(Path.expand("fixtures/one_slot_fifo.ex", __DIR__))
+  def one_slot_fifo_beams(), do: Enum.map(@fifo_modules, &elem(&1, 1))
 
   @rpc_modules Code.compile_file(Path.expand("fixtures/rpc_client.ex", __DIR__))
   def rpc_client_beams(), do: Enum.map(@rpc_modules, &elem(&1, 1))

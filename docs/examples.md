@@ -13,6 +13,7 @@ to choose test-run job/thread settings. The guides below provide deeper detail. 
 | [Port models and supported clients](examples/ports.md) | Check finite traces, conditional model completion, and a supported Core Erlang client |
 | [Public RPC verification workflow](examples/rpc_workflow.md) | Verify RPC models, conditional completion and restricted source bounds through the shared boundary |
 | [Restricted RPC source connection](examples/rpc_source.md) | Connect a helper-contracted Core client to finite normal-execution and conditional cost theorems |
+| [Conditional FIFO waits](examples/conditional_wait.md) | Analyze a supported synchronous GenServer call and report the covered interval |
 | [Conditional RPC completion](examples/rpc_completion.md) | Prove termination or success under explicit continuation progress, separately from cost safety |
 | [RPC participant cost safety](examples/rpc_cost.md) | Prove conditional participant bounds and replay unary integer server contracts |
 | [RPC mailbox and conditions](examples/rpc_mailbox.md) | Check selective receive, ordered matching, queue retention and explicit message/count conditions |
