@@ -138,5 +138,54 @@ and events from FIFO entry to the matching reply. The trace does not
 observe transport or dispatch delays before the callback. The driver
 releases initialization and completes work through explicit commands,
 with no sleeps or elapsed-time assumptions. The expectations describe
-these executions. The coverage proof is tracked in
-[#25](https://github.com/zacky1972/reduction_bounds/issues/25).
+these executions.
+
+### Conditional wait-coverage model
+
+`lean/conditional_wait.lean` models the deferred FIFO path of the fixture.
+The Lean-tagged test checks it directly through `mix test.lean`.
+Use `mix test.lean test/reduction_bounds/first_run_timeout_test.exs` to check
+both one-slot models, or run `lean lean/conditional_wait.lean` directly.
+
+The model separates call send, callback dispatch, application FIFO entry,
+slot grant, completion, reply send, and receipt of the matching reply.
+The coverage interval starts at application FIFO entry and ends when the
+caller receives that reply. An idle slot and an empty queue make the target
+eligible for grant at entry. The model projects the queue onto the active
+holder, the target, and requests ahead of it. Later arrivals cannot
+overtake the target. Unrelated steps leave that projection unchanged.
+
+`runWaits` accounts for the waits observed in any finite FIFO prefix and
+the obligations still pending at the end of that prefix. `entryWaitOrder`
+relates that ordered sequence to the conditions and dependencies for the
+entry state. `completeCoverage` proves that a complete result contains an
+applicable dependency for each such wait. The result may include
+conservative alternatives from other feasible entry states. The fixtures
+exercise initialization release, immediate grant, queued predecessors in
+FIFO order, and rejection of a reply with the wrong reference.
+
+Two matched idle traces compare immediate admission with a delay before
+callback dispatch. A third trace uses the fixture's gate after dispatch
+and before FIFO entry. All three have the same entry state and FIFO
+suffix. For a request covering the whole call, the result exposes the
+FIFO interval, marks the earlier prefix as uncovered, and reports
+incomplete coverage. A prefix wait is an event without an assigned
+duration.
+
+The public API correspondence in #26 and #27 must preserve the resolved
+call site, server and original OTP `from` pair, and cover every feasible
+entry state. It must establish that the supported program path follows
+the modeled transitions. Entry identities are distinct and fresh for
+the target. A call that fails local validation, a direct service
+rejection, or unresolved server/reply resolution lies outside the
+modeled deferred FIFO path. The API also needs to preserve the reported
+interval and incomplete status when it converts the result.
+
+The event model shares the single-slot, FIFO and no-overtaking rules of
+#21. The timing model in #21 uses continuous work supply and immediate
+handoff and reply delivery. The conditional wait analysis supplies
+event dependencies. Timing bounds require separate contracts for
+eligible work, handoff, reply delivery, and any pre-queue delay covered
+by an end-to-end claim. Lean checks addition of bounds for adjacent
+intervals and a maximum over mutually exclusive feasible targets whose
+bounds apply to the same interval.
