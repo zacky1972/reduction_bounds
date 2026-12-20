@@ -162,10 +162,10 @@ def waitsAt (target : ReplyTo) : Event → List Wait
 def observedWaits (target : ReplyTo) (events : List Event) : List Wait :=
   events.flatMap (waitsAt target)
 
-private def jobWait (target job : ReplyTo) : List Wait :=
+def jobWait (target job : ReplyTo) : List Wait :=
   if job = target then [] else [.predecessorCompletion job]
 
-private def pendingWaits (target : ReplyTo) (pending : List ReplyTo) : List Wait :=
+def pendingWaits (target : ReplyTo) (pending : List ReplyTo) : List Wait :=
   pending.flatMap (jobWait target) ++ [.matchingReply target]
 
 /-- Outstanding obligations at an operational phase, in order. -/
@@ -452,6 +452,12 @@ example : admissionPaused.beforeEntry ≠ idleExecution.beforeEntry ∧
 example : dispatchPaused.beforeEntry ≠ idleExecution.beforeEntry ∧
     dispatchPaused.fifoEvents = idleExecution.fifoEvents :=
   ⟨by decide, rfl⟩
+
+theorem matchedIdleDispatchTraces :
+    ∃ (call : Call) (entry : Entry) (immediate delayed : Execution call entry),
+      entry.holder = .idle ∧ immediate.beforeEntry ≠ delayed.beforeEntry ∧
+        immediate.fifoEvents = delayed.fifoEvents :=
+  ⟨target, idle, idleExecution, dispatchPaused, rfl, by decide, rfl⟩
 
 example : observedWaits target.replyTo idleExecution.fifoEvents =
     [.matchingReply target.replyTo] := by decide

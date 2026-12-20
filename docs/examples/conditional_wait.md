@@ -67,9 +67,9 @@ The source correspondence assumes the supplied BEAM debug information
 describes the executing caller and server, stable registration on the
 local node, the default OTP behavior for the recognized callbacks,
 and the absence of out-of-band state replacement. The result describes
-waits during supported executions. Progress, deployment timing, and a
-development-time proof of correspondence for this Elixir implementation
-are separate. #27 tracks the implementation proof.
+waits during supported executions. The
+[verification boundary](../conditional_wait_verification.md) explains
+the development-time Lynx proof and the source and timing assumptions.
 
 Use `report.dependencies` for the union of conditional dependencies and
 `report.cases` for the ordered dependencies at each supplied entry

@@ -1,7 +1,7 @@
 defmodule ReductionBounds.ConditionalWait do
   @moduledoc false
 
-  alias ReductionBounds.ConditionalWait.Source
+  alias ReductionBounds.ConditionalWait.{Result, Source}
 
   @type interval :: :queue_entry_to_reply | :call_send_to_reply
   @type request_id :: atom() | integer() | binary()
@@ -25,18 +25,19 @@ defmodule ReductionBounds.ConditionalWait do
           diagnostics: [term()]
         }
 
-  @pre_queue_phases [:delivery_and_dispatch, :dispatch_to_fifo_entry]
-
   @spec analyze({module(), atom(), 2}, keyword()) :: {:ok, result()} | {:error, :invalid_options}
   def analyze({module, function, 2} = site, options)
       when is_atom(module) and not is_nil(module) and is_atom(function) and not is_nil(function) do
     with {:ok, options} <- normalize_options(options) do
-      result = initial_result(site, options)
+      report =
+        with {:ok, modules} <- Source.read_modules(options[:beam_binaries]),
+             {:ok, call} <- Source.resolve_call(modules, site, options[:arguments]) do
+          analyze_call(modules, call, options)
+        else
+          {:error, reason} -> reject(site, {nil, nil, nil}, reason, options)
+        end
 
-      case Source.read_modules(options[:beam_binaries]) do
-        {:ok, modules} -> {:ok, analyze_call(modules, result, options)}
-        {:error, reason} -> {:ok, %{result | diagnostics: [reason]}}
-      end
+      {:ok, report}
     end
   end
 
@@ -96,94 +97,61 @@ defmodule ReductionBounds.ConditionalWait do
 
   defp predecessors?(_ids, _target), do: false
 
-  defp initial_result(site, options) do
-    interval = options[:interval]
-
+  defp assumptions(options) do
     %{
-      status: :incomplete,
-      call_site: site,
-      server: nil,
-      request: nil,
-      reply: nil,
-      requested_interval: interval,
-      covered_interval: nil,
-      uncovered_phases: pre_queue_phases(interval) ++ [:fifo_entry_to_matching_reply],
-      dependencies: [],
-      cases: [],
-      assumptions: %{
-        entry_states: options[:entry_states],
-        entry_state_coverage: :caller_assumption,
-        runtime: :stable_local_registration_and_fresh_request_ids
-      },
-      timing: timing_result([], options),
-      diagnostics: []
+      entry_states: options[:entry_states],
+      entry_state_coverage: :caller_assumption,
+      runtime: :stable_local_registration_and_fresh_request_ids
     }
   end
 
-  defp analyze_call(modules, result, options) do
-    case Source.resolve_call(modules, result.call_site, options[:arguments]) do
-      {:ok, call} ->
-        result = %{result | server: call.server, request: call.request}
-
-        case Source.resolve_reply(modules, call) do
-          :ok -> analyze_entries(result, options)
-          {:error, reason} -> %{result | diagnostics: [reason]}
-        end
+  defp analyze_call(modules, call, options) do
+    case Source.resolve_reply(modules, call) do
+      :ok ->
+        analyze_entries(call, options)
 
       {:error, reason} ->
-        %{result | diagnostics: [reason]}
+        reject(call.call_site, {call.server, call.request, nil}, reason, options)
     end
   end
 
-  defp analyze_entries(result, options) do
-    result = %{result | reply: %{kind: :deferred, destination: :original_from}}
-
+  defp analyze_entries(call, options) do
     case options[:entry_states] do
-      [] -> %{result | diagnostics: [:missing_entry_states]}
-      entries -> finish_result(result, options, entries)
+      [] ->
+        identity = {call.server, call.request, %{kind: :deferred, destination: :original_from}}
+        reject(call.call_site, identity, :missing_entry_states, options)
+
+      entries ->
+        finish_result(call, options, entries)
     end
   end
 
-  defp finish_result(%{request: {:check, id, _input}} = result, options, entries) do
-    cases = entries |> Enum.uniq() |> Enum.map(&waits_for(&1, id))
-    uncovered = pre_queue_phases(result.requested_interval)
-
-    %{
-      result
-      | status: if(uncovered == [], do: :complete, else: :incomplete),
-        covered_interval: {{:entered, id}, {:reply_received, id}},
-        uncovered_phases: uncovered,
-        dependencies: cases |> Enum.flat_map(& &1.dependencies) |> Enum.uniq(),
-        cases: cases,
-        timing: timing_result(entries, options),
-        diagnostics: if(uncovered == [], do: [], else: [:uncovered_pre_queue_interval])
-    }
+  defp reject(site, identity, reason, options) do
+    Result.reject(
+      site,
+      identity,
+      options[:interval],
+      reason,
+      assumptions(options),
+      timing_result([], options)
+    )
   end
 
-  defp waits_for(entry, id) do
-    admission = holder_dependencies(entry.holder) ++ Enum.map(entry.queued, &queued_dependency/1)
-    reply = %{condition: :always, event: {:reply_received, id}}
+  defp finish_result(%{request: {:check, id, _input}} = call, options, entries) do
+    cases = entries |> Enum.uniq() |> Enum.map(&Result.waits_for(&1, id))
+    dependencies = cases |> Enum.flat_map(& &1.dependencies) |> Enum.uniq()
 
-    %{
-      at_entry: entry,
-      admission_waits: Enum.map(admission, & &1.event),
-      reply_wait: reply.event,
-      dependencies: admission ++ [reply]
-    }
+    Result.finish(
+      call.call_site,
+      call.server,
+      call.request,
+      options[:interval],
+      cases,
+      dependencies,
+      assumptions(options),
+      timing_result(entries, options)
+    )
   end
-
-  defp holder_dependencies(:idle), do: []
-
-  defp holder_dependencies(:initialization),
-    do: [%{condition: :initialization_holds_slot, event: {:released, :initialization}}]
-
-  defp holder_dependencies({:request, id}),
-    do: [%{condition: {:active, id}, event: {:completed, id}}]
-
-  defp queued_dependency(id), do: %{condition: {:queued, id}, event: {:completed, id}}
-
-  defp pre_queue_phases(:queue_entry_to_reply), do: []
-  defp pre_queue_phases(:call_send_to_reply), do: @pre_queue_phases
 
   defp normalize_timing(timing) do
     with true <- unique_keyword?(timing),
@@ -229,7 +197,7 @@ defmodule ReductionBounds.ConditionalWait do
       fifo_assumptions: fifo,
       pre_queue_allowance: pre_queue,
       fifo_upper_bound: bound,
-      requested_upper_bound: requested_bound(options[:interval], bound, pre_queue)
+      requested_upper_bound: Result.requested_bound(options[:interval], bound, pre_queue)
     }
   end
 
@@ -242,25 +210,13 @@ defmodule ReductionBounds.ConditionalWait do
   end
 
   defp fifo_duration(%{holder: holder, queued: queued}, contract) do
-    residual =
-      case holder do
-        :idle -> 0
-        :initialization -> contract.initialization
-        {:request, _id} -> contract.predecessor
-      end
-
-    residual + length(queued) * contract.predecessor + contract.target +
+    Result.fifo_duration(
+      holder,
+      length(queued),
+      contract.initialization,
+      contract.predecessor,
+      contract.target,
       contract.handoff_and_reply
+    )
   end
-
-  defp requested_bound(:queue_entry_to_reply, bound, _pre_queue), do: bound
-
-  defp requested_bound(
-         :call_send_to_reply,
-         {:assumed_upper_bound, fifo},
-         {:assumed_upper_bound, pre}
-       ),
-       do: {:assumed_upper_bound, fifo + pre}
-
-  defp requested_bound(:call_send_to_reply, _fifo, _pre_queue), do: nil
 end

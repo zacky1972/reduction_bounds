@@ -13,7 +13,7 @@ Lean 4.36.0. The Mix version constraint admits other Elixir 1.x releases from
 1.20 onward. Consult the release checks for the combinations actually tested.
 Standalone BEAM releases are outside the supported execution context.
 
-ReductionBounds accepts Lynx 0.2.x. Install the Lean version named in the
+ReductionBounds accepts Lynx 0.4.x. Install the Lean version named in the
 resolved Lynx package, since a consuming application resolves dependencies
 independently of this repository's lockfile.
 
@@ -56,7 +56,7 @@ The Lynx Hex version recorded in `mix.lock` is integrated through
 the translation adapter, which uses Lynx's Core translation and module
 assembly interfaces. The runner adapter uses the Lynx Lake executable and
 its JSON verification protocol. Public report types reference
-[`Lynx.Laws.report/0`](https://hexdocs.pm/lynx/0.2.0/Lynx.Laws.html#t:report/0).
+[`Lynx.report/0`](https://hexdocs.pm/lynx/0.4.0/Lynx.html#t:report/0).
 Recheck these interfaces before widening the dependency constraint. This keeps ReductionBounds proof blocks separate
 from Lynx's Core translation state. The runner adapter sends source modules
 without caller-supplied cache keys, retains the original diagnostic locations,

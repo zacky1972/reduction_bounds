@@ -217,6 +217,49 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert idle.timing.requested_upper_bound == {:assumed_upper_bound, 15}
   end
 
+  test "unresolved replies and missing entries leave the whole call uncovered" do
+    for {options, reason} <- [
+          {[arguments: [:target, 0], entry_states: [%{holder: :idle, queued: []}]],
+           :unsupported_reply_path},
+          {[], :missing_entry_states}
+        ] do
+      assert {:ok, result} = analyze(Keyword.put(options, :interval, :call_send_to_reply))
+      assert result.status == :incomplete
+      assert result.call_site == @site
+      assert result.server == Service
+      assert result.covered_interval == nil
+
+      assert result.uncovered_phases == [
+               :delivery_and_dispatch,
+               :dispatch_to_fifo_entry,
+               :fifo_entry_to_matching_reply
+             ]
+
+      assert result.dependencies == []
+      assert result.cases == []
+      assert result.diagnostics == [reason]
+    end
+  end
+
+  test "the public dependency union retains the waits of each distinct entry" do
+    entries = [
+      %{holder: :initialization, queued: [:shared]},
+      %{holder: {:request, :active}, queued: [:shared, :second]},
+      %{holder: :initialization, queued: [:shared]}
+    ]
+
+    assert {:ok, result} = analyze(entry_states: entries)
+    assert result.status == :complete
+    assert Enum.map(result.cases, & &1.at_entry) == Enum.take(entries, 2)
+
+    assert Enum.all?(result.cases, fn row ->
+             Enum.all?(row.dependencies, &Enum.member?(result.dependencies, &1))
+           end)
+
+    assert Enum.count(result.dependencies, &(&1.event == {:completed, :shared})) == 1
+    assert Enum.count(result.dependencies, &(&1.event == {:reply_received, :target})) == 1
+  end
+
   test "rejects malformed entry assumptions and timing options" do
     for options <- [
           [entry_states: [%{holder: :idle, queued: [:first]}]],
