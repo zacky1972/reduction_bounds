@@ -3,7 +3,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
 
   import Lynx.Lean
 
-  alias ReductionBounds.ConditionalWait.Result
+  alias ReductionBounds.ConditionalWait.{Result, Source}
   alias ReductionBounds.{Translation, Verification}
 
   @moduletag :lean
@@ -35,6 +35,62 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
       )
 
     reports = Verification.verify!(translation, cache: false, options: [maxHeartbeats: 800_000])
+    assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
+    assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
+  end
+
+  test "the compiled normalized call matcher accepts a literal target and rejects unsupported calls" do
+    proof = ~LEAN"""
+    set_option warningAsError true
+
+    namespace ReductionBounds.ConditionalWait.SourceTriage
+    open Lynx (Term)
+    open Elixir.ReductionBounds.ConditionalWait.Source
+
+    def var (ordinal : Int) : Term := .tuple #[.atom "var", .integer ordinal]
+    def callBody (target : Term) (timeout : Term) : Term :=
+      .tuple #[.atom "remote", .atom "Elixir.GenServer", .atom "call",
+        .list [target, .tuple #[.atom "tuple", .list [.atom "check", var 0, var 1]], timeout]]
+
+    theorem literalTarget (id : Term) (input : Int) :
+        «extract_call/3» (callBody (.atom "Elixir.Service") (.atom "infinity")) id (.integer input) =
+        .ok (.tuple #[.atom "ok", .atom "Elixir.Service",
+          .tuple #[.atom "check", id, .integer input]]) := by rfl
+
+    theorem dynamicTarget :
+        «extract_call/3» (callBody (var 0) (.atom "infinity")) (.atom "target") (.integer 7) =
+        .ok (.tuple #[.atom "error", .atom "dynamic_server"]) := by rfl
+
+    theorem unsupportedTimeout :
+        «extract_call/3» (callBody (.atom "Elixir.Service") (.integer 100)) (.atom "target")
+          (.integer 7) = .ok (.tuple #[.atom "error", .atom "unsupported_call_site"]) := by rfl
+
+    -- This is Lynx's OTP model, independently of the translated source matcher.
+    open Lynx.Servers.GenServer (Answer callAnswer)
+
+    theorem otherReferenceIgnored (reply : Term) :
+        callAnswer (.reference [2]) [2] (.tuple #[.reference [1], reply]) = none := by rfl
+
+    theorem matchingReferenceAccepted (reply : Term) :
+        callAnswer (.reference [2]) [2] (.tuple #[.reference [2], reply]) =
+          some (Answer.reply reply) := by rfl
+
+    end ReductionBounds.ConditionalWait.SourceTriage
+    """
+
+    {Source, beam, _file} = :code.get_object_code(Source)
+
+    translation =
+      Translation.new(postludes: [proof])
+      |> Translation.add(beam)
+      |> Translation.translate(Source, extract_call: 3, guarded_call: 2)
+
+    reports =
+      Verification.verify!(translation,
+        cache: false,
+        postlude_imports: ["Lynx.Servers.GenServer"]
+      )
+
     assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
   end

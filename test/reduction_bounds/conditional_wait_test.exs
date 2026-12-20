@@ -63,6 +63,26 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert whole.cases == fifo.cases
   end
 
+  test "a reply to another request from the same process cannot complete the waiting request" do
+    service = start_supervised!({Service, observer: self()})
+    assert :ok = Service.release_initialization(service)
+    assert_receive {:one_slot_fifo, {:released, :initialization}}, 1_000
+
+    first = :gen_server.send_request(Service, {:check, :first, 11})
+    assert_receive {:one_slot_fifo, {:granted, :first}}, 1_000
+
+    second = :gen_server.send_request(Service, {:check, :second, 12})
+    assert_receive {:one_slot_fifo, {:entered, :second, %{holder: {:request, :first}}}}, 1_000
+
+    assert :ok = Service.complete(service, :first)
+    assert_receive {:one_slot_fifo, {:granted, :second}}, 1_000
+    assert :gen_server.wait_response(second, 0) == :timeout
+    assert :gen_server.wait_response(first, 1_000) == {:reply, {:ok, 22}}
+
+    assert :ok = Service.complete(service, :second)
+    assert :gen_server.wait_response(second, 1_000) == {:reply, {:ok, 24}}
+  end
+
   test "resolves a different statically registered target from its supplied code" do
     renamed = ReductionBounds.ConditionalWaitTest.Renamed
 

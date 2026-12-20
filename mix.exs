@@ -79,6 +79,7 @@ defmodule ReductionBounds.MixProject do
         <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous" onload="window.renderDocumentationMath()"></script>
         """
       },
+      skip_code_autolink_to: ["ReductionBounds.ConditionalWait.Result", "IO.warn_once/3"],
       assets: %{"docs/baselines" => "."},
       extras: [
         "README.md",
@@ -96,6 +97,7 @@ defmodule ReductionBounds.MixProject do
         "docs/examples/rpc_source.md",
         "docs/examples/conditional_wait.md",
         "docs/conditional_wait_verification.md",
+        "docs/conditional_wait_triage.md",
         "docs/examples/rpc_workflow.md",
         "docs/proof.md",
         "docs/roadmap.md",

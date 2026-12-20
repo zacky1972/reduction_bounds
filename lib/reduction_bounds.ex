@@ -1274,6 +1274,36 @@ defmodule ReductionBounds do
     end
   end
 
+  @typedoc "An identifier for a request in conditional FIFO wait analysis."
+  @type conditional_wait_request_id :: atom() | integer() | binary()
+
+  @typedoc "The interval requested for conditional FIFO wait analysis."
+  @type conditional_wait_interval :: :queue_entry_to_reply | :call_send_to_reply
+
+  @typedoc """
+  The conditional FIFO wait report, including the covered interval, dependencies,
+  assumptions, timing, and diagnostics. See the [conditional wait guide](docs/examples/conditional_wait.md)
+  for the report fields and their interpretation.
+  """
+  @type conditional_wait_result :: %{
+          status: :complete | :incomplete,
+          call_site: mfa(),
+          server: module() | nil,
+          request: {:check, conditional_wait_request_id(), integer()} | nil,
+          reply: %{kind: :deferred, destination: :original_from} | nil,
+          requested_interval: conditional_wait_interval(),
+          covered_interval:
+            {{:entered, conditional_wait_request_id()},
+             {:reply_received, conditional_wait_request_id()}}
+            | nil,
+          uncovered_phases: [atom()],
+          dependencies: [map()],
+          cases: [map()],
+          assumptions: map(),
+          timing: map(),
+          diagnostics: [term()]
+        }
+
   @doc """
   Analyzes the waits of a single synchronous GenServer call in the supported
   one-slot FIFO fragment using Elixir BEAM debug information.
@@ -1285,7 +1315,7 @@ defmodule ReductionBounds do
   the recognized code shape, result fields, and optional timing contracts.
   """
   @spec analyze_conditional_wait({module(), atom(), 2}, keyword()) ::
-          {:ok, ReductionBounds.ConditionalWait.result()} | {:error, :invalid_options}
+          {:ok, conditional_wait_result()} | {:error, :invalid_options}
   def analyze_conditional_wait(call_site, options) do
     ReductionBounds.ConditionalWait.analyze(call_site, options)
   end

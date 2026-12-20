@@ -64,4 +64,7 @@ With Lynx 0.4.0 on OTP 27.3.4.1 the probe reports unsupported
 `:erlang.atom_to_list/1` when translating the whole entry point. This
 earlier primitive has a model in 0.4.0. The translated core still relies
 on Lynx's translation and runtime semantics. The source boundary and
-possible further translation work are tracked in #30.
+possible further translation work are tracked in #30. See the
+[Lynx coverage investigation](conditional_wait_triage.md) for the
+production probes, the normalized call matcher proof, and the remaining
+OTP correspondence obligations.

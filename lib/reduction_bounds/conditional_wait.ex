@@ -3,27 +3,13 @@ defmodule ReductionBounds.ConditionalWait do
 
   alias ReductionBounds.ConditionalWait.{Result, Source}
 
-  @type interval :: :queue_entry_to_reply | :call_send_to_reply
-  @type request_id :: atom() | integer() | binary()
+  @type interval :: ReductionBounds.conditional_wait_interval()
+  @type request_id :: ReductionBounds.conditional_wait_request_id()
   @type entry :: %{
           holder: :initialization | :idle | {:request, request_id()},
           queued: [request_id()]
         }
-  @type result :: %{
-          status: :complete | :incomplete,
-          call_site: mfa(),
-          server: module() | nil,
-          request: {:check, request_id(), integer()} | nil,
-          reply: %{kind: :deferred, destination: :original_from} | nil,
-          requested_interval: interval(),
-          covered_interval: {{:entered, request_id()}, {:reply_received, request_id()}} | nil,
-          uncovered_phases: [atom()],
-          dependencies: [map()],
-          cases: [map()],
-          assumptions: map(),
-          timing: map(),
-          diagnostics: [term()]
-        }
+  @type result :: ReductionBounds.conditional_wait_result()
 
   @spec analyze({module(), atom(), 2}, keyword()) :: {:ok, result()} | {:error, :invalid_options}
   def analyze({module, function, 2} = site, options)
