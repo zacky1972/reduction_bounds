@@ -107,3 +107,36 @@ same session finds the slot idle. The proofs give completion times of
 eight and four ticks and verify the two outcomes at a six-tick deadline.
 The numerical example uses one tick per second. The deadline is checked
 against modeled completion and does not cancel the service request.
+
+### Elixir one-slot FIFO fixture
+
+Run the fixture regression with `mix test test/reduction_bounds/one_slot_fifo_test.exs`.
+The call site is `ReductionBounds.Fixtures.OneSlotFIFO.Caller.check/2`.
+After a local nonnegative-integer check, it calls the server registered as
+`ReductionBounds.Fixtures.OneSlotFIFO.Service`. All three FIFO cases use
+the same target call and arguments, `check(:target, 7)`.
+
+`OneSlotFIFO.expectation/1` records the slot holder and FIFO predecessors
+at entry, the ordered events required before granting the slot, and receipt
+of the target's own reply. With initialization active, grant requires its
+release. With the slot idle and the queue empty, grant occurs at entry.
+With an active request and two queued predecessors, grant follows all
+three completions in FIFO order. The service retains each call's original
+`from` and uses `GenServer.reply/2` after completing that request's work.
+The request ID labels trace events. The retained `from` identifies where
+the reply goes. The tests give concurrent callers distinct results and
+collect each result from the caller that made the corresponding request.
+Zero exercises a direct service reply, and an absent registration
+exercises the unresolved runtime target.
+
+The observed prefix starts with `{:dispatched, id}` in the server callback,
+which establishes that the call has been sent and dispatched. The held
+admission case pauses there before inserting the request into the
+application FIFO. The driver explicitly opens admission while the slot
+is idle. The immediate and held cases then have the same entry state
+and events from FIFO entry to the matching reply. The trace does not
+observe transport or dispatch delays before the callback. The driver
+releases initialization and completes work through explicit commands,
+with no sleeps or elapsed-time assumptions. The expectations describe
+these executions. The coverage proof is tracked in
+[#25](https://github.com/zacky1972/reduction_bounds/issues/25).
