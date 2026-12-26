@@ -7,6 +7,11 @@ The analysis runs entirely in Elixir over the supplied BEAM data.
 
 ## Example
 
+This example describes the current implementation before #42. A
+`:complete` report in this example is conditional on the stated source
+and runtime assumptions; it does not indicate that the specific
+compiled service artifact has a checked correspondence record.
+
 In `iex -S mix` at the repository root, compile the one-slot fixture from
 Issue #23 and pass the resulting BEAM binaries to the analyzer.
 
@@ -79,6 +84,71 @@ do not apply to a particular run. An unresolved caller or target, a
 changed queue or reply path outside the supported shape, the direct
 server rejection, and absent entry states report `:incomplete` with
 diagnostics. Malformed API options return `{:error, :invalid_options}`.
+
+## Service correspondence policy (#40, target contract)
+
+The milestone #2 scope decision is specified in the
+[certified service scope and independent contracts](../conditional_wait_verification.md#certified-service-scope-and-independent-contracts-40).
+This distinguishes the current recognition/coverage behavior above from
+the required report behavior of #42. The target option and report fields
+in this section are a design contract, not executable examples for the
+current analyzer.
+
+The reference #23 compiled service is the initial checked subset. A
+successful match of an implementation with changed module/variable names,
+observer tag or integer multiplier is not checked service correspondence.
+To be checked, the supplied service BEAM must match an applicable
+trusted verification record for that exact implementation and contract.
+Normal analysis does not launch Lean or Lynx. Binding supplied code to
+the deployed process and satisfying the runtime premises remain separate
+responsibilities, even for checked service evidence.
+
+The target report records `report.assumptions.service_correspondence`
+with status, contract, resolved service, input BEAM SHA-256 (if known) and
+checked evidence identifier (only for a checked record). Coverage status
+is independent:
+
+| Evidence status | Meaning | Coverage of a FIFO-entry request with valid entry states |
+| --- | --- | --- |
+| `:checked` | An applicable trusted checked implementation record matches the supplied service and contract. | Complete conditional on the independent runtime and input premises. |
+| `:assumed` | The service is recognized and the application explicitly declares the independent service correspondence contract. | Complete conditional on that correspondence and other premises, not checked service refinement. |
+| `:not_established` | No applicable checked record and no explicit service correspondence (or resolution failed). | Incomplete with no covered interval or guaranteed dependencies. |
+| `:unsupported` | The recognized service/deferred path check fails. | Incomplete with the existing rejection diagnostic; a contract cannot override the rejection. |
+
+The target optional keyword is
+`service_correspondence: :assume_one_slot_fifo_v1`. It declares the
+operational contract, not proof success. Without that option or an
+applicable checked record, a recognized service without established
+correspondence yields `:incomplete` with diagnostic
+`:service_correspondence_not_established`.
+A newly compiled reference fixture is not automatically checked because
+of its name. A previously cited checked record must apply to the actual
+supplied artifact and configuration; an unavailable or mismatched record
+does not yield checked status.
+
+For either eligible evidence class, the requested whole-call interval
+retains only justified FIFO coverage and remains incomplete, with
+`:delivery_and_dispatch` and `:dispatch_to_fifo_entry` uncovered. No
+coverage or timing bound is inferred when the service correspondence is
+not established and not explicitly assumed. A finite timing bound is a
+separate conditional claim requiring valid duration inputs.
+
+The application supplies independent facts about the matching deployed
+caller/service, stable local registration, the OTP FIFO and normal local
+infinite-timeout call behavior, serialized callbacks with no state
+replacement, preservation of original request/reply identity,
+observation that does not interfere with service state, and the full set
+of feasible FIFO entry states.
+For recognized services lacking a checked record, declaring the option
+also requires independent justification of the concrete
+service-to-FIFO transition relation. A successful matcher or a complete
+analysis result is not such justification.
+
+The detailed variant matrix, independent operational rules, evidence
+identity and failure policy are in the linked verification guide.
+#41 establishes the checked implementation evidence, #42 implements
+the report contract, and #43 exercises the reference, renamed and other
+recognized or rejected service variants independently.
 
 ## FIFO entry and timing
 

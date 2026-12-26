@@ -209,6 +209,284 @@ mix test.lean test/reduction_bounds/conditional_wait_otp_proof_test.exs
 mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/one_slot_fifo_test.exs
 ```
 
+## Certified service scope and independent contracts (#40)
+
+This section is the design decision for milestone #2 at the baseline
+`213c27abc061f619be03b4c0fb6e374c98b8ec52`. It specifies the required
+behavior for #41 through #43 and #37. It is not a claim that the new
+evidence classification or the corresponding API options are implemented
+at this baseline. The existing examples and proof results described
+elsewhere in this guide are evidence for the existing implementation.
+
+### Recognized and checked service fragments
+
+The production matcher in `ConditionalWait.FIFO.check/3` and the
+caller resolver in `ConditionalWait.Source` define a recognized fragment:
+
+- A two-argument caller issues a local `GenServer.call/3` at a literal
+  module name with `{:check, id, input}` and `:infinity`. Its expanded
+  definition is the supported direct form or the supported integer and
+  nonnegative guard with error fallback. The selected path must issue
+  the call. The service's zero-input rejection is not the deferred path.
+- The service starts under its module name, initializes one occupied
+  slot, an empty OTP queue, an observer and an admission gate that is
+  open or configured to hold a request. Its recognized `handle_call/3` clauses occur in the expected
+  order, including admission, opening the gate, initialization release,
+  completion and failed control operations. The helpers for entry,
+  grant, holder projection and observation must match.
+- Admission retains the entire `{id, input, from}` request; entry
+  appends it with `:queue.in/2`; a free slot takes the head with
+  `:queue.out/1`. Completion replies using the stored original `from`
+  and then attempts the next grant. The observation tag may be an atom
+  and completion may multiply the input by an integer other than 2.
+  The normalizer permits changes to module and variable names within
+  these checks.
+- `handle_continue/2` is excluded; `handle_info/2`, `handle_cast/2`
+  and `code_change/3` must be absent or match the captured compiler/OTP
+  defaults. Successful matching of the participating definitions is a
+  syntactic result, not a proof of arbitrary behavior of a deployed
+  module. Extra definitions cannot be used to bypass the runtime
+  contracts below.
+
+The **checked service subset** is initially restricted to the concrete
+compiled #23 reference service for which #35 checks the actual callback
+equations. Its observer tag is `:one_slot_fifo` and its multiplier is 2.
+The source normalization proof for the caller (#34), general FIFO trace
+lemmas (#35), and report aggregation proof (#36) can be reused, but do not
+certify other service binaries simply because their normalized
+definitions match. In particular, a parameter in the trace model does
+not prove that the compiled completion callback implements that
+parameter.
+
+Milestone #2 deliberately does not require a proof of refinement for
+every accepted module. Other recognized realizations are eligible for
+conditional analysis only with the explicit service contract below.
+Additional checked implementations may be admitted later by the same
+evidence rule, without enlarging the recognized grammar or claiming a
+universal correspondence theorem.
+
+### Meaning and binding of service evidence
+
+The versioned contract is named `:one_slot_fifo_v1`. A checked evidence
+record is a result of development-time verification, not a claim supplied
+as a normal analysis argument. #41 must provide the record and its
+applicability check for the selected reference implementation; #42 must
+preserve the result of that check in the production report.
+
+The record must identify all of the following:
+
+- The module identity and exact service BEAM bytes from the successful
+  matcher and callback verification. Record SHA-256 for those bytes and
+  retain an immutable reference to them. A trusted comparison by exact
+  bytes is sufficient; a digest-only comparison additionally relies on
+  the stated digest identity assumption. A module name, source text hash,
+  normalized definitions or matching debug information alone is not
+  identity of the compiled artifact.
+- The ReductionBounds and Lynx revisions, Lean, Elixir and OTP versions,
+  compiler inputs/settings, checked callback and helper definitions,
+  proof artifact or theorem identifiers, successful check result and
+  axiom audit. Record the proof-only Core observation-map rewrite and
+  its scope as described in the preceding section; retain the original
+  unmodified BEAM as the verified input.
+- The independent premises under `:one_slot_fifo_v1`, the applicable
+  caller/reply encoding and OTP behavior assumed by the checked
+  refinement, and the toolchain configurations for which that record
+  is valid. A successful check of one build cannot certify a different
+  build or unspecified OTP behavior.
+
+At analysis time, resolve the service module and the corresponding
+supplied BEAM, check the recognized path, and look up an applicable
+record from a trusted verification source (for example a pinned record
+installed from the successful verification build). Match the checked
+input identity and the record's contract and configuration scope. The
+record identifies the verified input and its applicable configuration;
+agreement of the actual deployment with that configuration remains an
+independent premise rather than a fact inferred from the analysis host.
+The lookup must not trust a freely supplied label, digest or claim that
+a proof passed. The storage and lookup mechanism is an implementation
+choice for #41/#42; its trust source and failure behavior are part of
+the required evidence. The normal analyzer must not run Lean or Lynx.
+A missing, stale, mismatched or inapplicable record cannot yield checked
+evidence; this applies to a newly compiled reference fixture as well as
+to a renamed variant. Compressed or rebuilt binaries require their own
+checked identity unless an independently established byte
+correspondence is added later.
+
+The record concerns the supplied implementation, not a measurement of
+the executing process. Decoder correctness, agreement of supplied and
+deployed code, and applicability of the runtime premises remain separate
+facts. Even a matched checked record is not unconditional certification
+of a deployed invocation.
+
+### Independent service and deployment contracts
+
+The following is the meaning of `:one_slot_fifo_v1`. It is required of
+both checked and assumed service correspondence; the difference is the
+evidence for the implementation portion, not a different model of waits.
+For the checked case, #41 must relate the checked callback equations to
+these operational rules under the external premises. For the assumed
+case, the application owner explicitly supplies that relation for this
+recognized implementation, using independent implementation or runtime
+evidence. Neither a successful matcher nor an analyzer report establishes
+these external premises.
+
+Let a concrete request be the triple `(id, input, from)`, where
+`from` is the actual original OTP reply destination and tag. The
+concrete service view consists of the active slot, the ordered list
+of whole pending requests and the admission gate. Relate that view
+to the modeled `OTP.Snapshot`, `OTP.Request` and `OTP.State` as follows:
+the initializing and idle slots have those same meanings, an active slot
+keeps the whole request, and the ordered list view equals the modeled
+queue in order and identity. The projection of the slot and list to
+request labels yields exactly the supplied entry snapshot for the
+invocation; it is not inferred from a successful analysis. Use a
+canonical, injective encoding relating relevant distinct request and
+reply identities to report labels, as required by #36 and #37.
+
+The supported execution relation is specified by concrete operations,
+not by equality of wait sets or by a complete analyzer result.
+
+| Operation | Required correspondence |
+| --- | --- |
+| Initialization and admission | Start with the initial slot, empty queue and the recognized gate. Preserve the original request through admission. A held call is not yet in the FIFO; opening the held admission passes that same request to entry. Reject the zero-input direct reply from the deferred fragment. |
+| FIFO entry | At actual insertion into the application's admission order, observe the slot and pre-append queue. Append the whole incoming request once, in tail position, before trying to grant the slot. The observed pre-append event is evidence for that snapshot only when it is related to this successful entry in the same serialized callback. It is not a wall-clock observation of call send or mailbox receipt. |
+| Grant and release | No existing active request or initialization is displaced by a grant attempt. Releasing initialization frees its slot. An idle slot with a nonempty queue takes exactly the head; the same whole request becomes active and the remaining queue retains order. An empty queue leaves the slot idle. Later admissions cannot overtake earlier queued requests. |
+| Completion | Complete only the selected active request. Compute the recognized integer payload and send the reply to its stored original `from`, not the controller. Send precedes freeing the slot and any next grant. Failed control calls do not change the queue or slot. |
+| Receipt | The calling invocation receives the normal matching reply with its original identity. Sending a reply, notification of completion or receipt of another request's reply is not the matching receipt. |
+| Other behavior | Unrelated steps preserve the projection onto the target and preceding requests. Observation sends and extraction of queued IDs do not change admission, grant, request identity or reply destination; their successful evaluation and absence of interference are part of the scope. No transition outside these rules may replace or reorder the target or its predecessors. |
+
+One concrete serialized callback may correspond to several model steps
+(for example entry followed by grant, or completion followed by reply
+send and next grant). The connection preserves that order, the whole
+request and its matching receipt, including intermediate states of a
+finite prefix. It need not establish that a further step is eventually
+taken. It must not infer any finite elapsed duration from these
+operations. #41 supplies the checked implementation-to-operation
+relation; #37 will combine it with the caller, deployment and public
+report premises. The #35 trace lemmas take this operational behavior
+to the #25 FIFO model without assuming the desired dependency inclusion.
+
+The other contracts are independent of that refinement and of the
+reported coverage:
+
+| Premise | Independent meaning and source of evidence |
+| --- | --- |
+| Decoder and supplied code | The supplied BEAM bytes identify the decoded modules and expanded definitions used in resolution, with correct success/error behavior of external gzip, atom and ETF codecs. #33 supplies checked extraction facts; general byte-to-definition correspondence remains an input contract. Compare supplied code to the actual deployed caller and service artifacts using build/deployment identity evidence. |
+| Caller and local registration | The matched caller actually issues the resolved local infinite-timeout call with those arguments, to the registered process that executes the selected service, and that registration and code identity remain stable throughout the invocation. The caller resolver is checked within #34; deployment, process identity, and stable name/code binding are independently supplied by the application. No remote calls, restarts or hot code changes within the interval are modeled. |
+| OTP queue | The queue's `:queue.to_list/1` view is a proper ordered list of whole requests. Successful `:queue.in/2` appends the request and `:queue.out/1` removes the first request and returns the remaining queue in order (taking from an empty queue leaves it empty). OTP's documented FIFO semantics supply this contract; #35's `QueueContract` uses this abstract view rather than the internal representation. |
+| Serialized callbacks and state integrity | The service applies one recognized callback at a time; no external state replacement, custom callback, hidden helper effect or other path may change the modeled slot, queue, gate or original reply identity outside the supported operations. Application configuration and execution discipline supply the restriction, supported by code checks and state-transition observations. This excludes out-of-band state changes such as `:sys.replace_state/2`, not observational tracing or the #28 controlled suspension. |
+| Original identity and normal replies | The original caller and unique reply tag are preserved for each modeled request, and the report label identifies that invocation rather than merely its caller PID. The relationship is injective over relevant requests, including active and queued predecessors and the target. No forged replies or failures interrupt the supported normal path. Local infinite-timeout OTP semantics, original `from` retention and matching-reply observations supply evidence; #35 establishes the corresponding modeled reply selection, not validity of an arbitrary external encoding. |
+| Feasible-entry coverage | The caller's list of snapshots contains the actual pre-append slot and ordered queue labels for every feasible target entry. The snapshots have distinct relevant labels and satisfy the model's admissibility conditions. Supply this list from application constraints or separate reachable-state analysis; the API validates its shape and #36 verifies preservation/aggregation, not that the snapshots exhaust the application behavior. |
+| Duration inputs (only for a time bound) | Each supplied FIFO duration bound is valid for its own covered work/handoff/reply interval, and a whole-call bound also has an independently justified pre-FIFO upper bound. #29 addresses runtime evidence and validity. An empirical allowance is not a justified upper bound. |
+
+The application contracts do not assert that all waits are reported or
+that the API returns `:complete`; those conclusions belong to the
+checked model and aggregation, and to the final composition in #37.
+Liveness, crashes, forged messages, arbitrary OTP internals, general
+decoder equivalence and deployed worst-case elapsed time are not proved
+by this service contract.
+
+### Public report contract for #42
+
+Keep coverage status separate from service correspondence evidence.
+Introduce a service correspondence entry in `report.assumptions` as
+`service_correspondence`, with the following semantic fields. The
+field and value names are the target interface for #42:
+
+| Field | Meaning |
+| --- | --- |
+| `status` | One of `:checked`, `:assumed`, `:not_established`, or `:unsupported`. |
+| `contract` | `:one_slot_fifo_v1` when checked or explicitly assumed; otherwise nil. |
+| `service` | Resolved service module, or nil if resolution failed. |
+| `beam_sha256` | SHA-256 of the inspected service BEAM when available, otherwise nil. It identifies input bytes, not proof success. |
+| `evidence_id` | Trusted checked record identifier only for `:checked`; otherwise nil. |
+
+Use the same entry on incomplete results, retaining known identity and
+evidence where resolution established them. A checked record is not
+lost merely because entry snapshots are absent or the requested
+interval extends outside the FIFO.
+
+Recognize the explicit analysis option
+`service_correspondence: :assume_one_slot_fifo_v1` to request conditional
+treatment of a recognized service whose checked record is unavailable.
+The default (option omitted) does not assume service correspondence.
+This option declares that the application supplies the independent
+operational relation and external contracts above; it is not permission
+to bypass the matcher, self-certify an artifact or assume coverage.
+An applicable trusted checked record takes precedence over the option.
+An absent record alone is not an error when an explicit contract is
+declared. Wrong option values remain invalid options. Extend
+normalization with the same duplicate/unknown-key rejection policy as
+#36, and do not accept arbitrary evidence labels as option values.
+
+Use the following result policy after the existing source/option checks.
+An accepted/checked or explicitly assumed service also needs valid
+nonempty entry snapshots before a coverage result is produced.
+
+| Service correspondence | FIFO-entry request | Whole-call request |
+| --- | --- | --- |
+| `:checked` (recognized path and applicable trusted record) | `:complete` under stated external premises; report FIFO interval and dependencies. | `:incomplete`; same FIFO interval and dependencies, both pre-FIFO phases uncovered. |
+| `:assumed` (recognized path and explicit service contract, without an applicable checked record) | `:complete` conditional on the explicit correspondence and other premises; do not present a checked implementation claim. | `:incomplete`; same conditional FIFO interval and dependencies, both pre-FIFO phases uncovered. |
+| `:not_established` (recognized path without checked or assumed correspondence) | `:incomplete`, no covered interval, no guaranteed cases/dependencies, diagnostic `:service_correspondence_not_established`. | `:incomplete`, no covered interval or guaranteed cases/dependencies, the same diagnostic. |
+| `:unsupported` (matcher explicitly rejects the service or deferred path) | `:incomplete` with the existing rejection reason and no covered interval. | The same rejection, also uncovering the pre-FIFO phases. |
+
+Apply rejection checks in this order: malformed options, source and path
+resolution, missing entry states, then missing service correspondence.
+For unresolved caller/server or decoding failures retain the existing
+reason, no coverage and `:not_established` when no correspondence can
+be assessed. Malformed API input remains `{:error, :invalid_options}`.
+For a recognized path without feasible entry snapshots retain
+`:missing_entry_states` and no coverage, preserving the evidence
+classification if it can already be determined. For all no-coverage
+results the uncovered phases include `:fifo_entry_to_matching_reply`
+and, for whole-call requests, both `:delivery_and_dispatch` and
+`:dispatch_to_fifo_entry`. No-coverage results have no guaranteed
+FIFO or requested timing upper bound even if duration inputs were
+supplied. Retain these inputs as assumptions rather than deriving a
+bound from absent correspondence. Preserve existing rejection
+diagnostics for existing paths; service scope must not mask a source
+rejection or incorrectly certify a direct reply.
+
+For accepted coverage, keep exactly the FIFO interval from entry to
+matching receipt, the dependency union, and #36 case/timing semantics.
+A finite execution prefix may have required waits still pending.
+`:complete` refers to coverage of the reported interval under the
+identified premises, not a proof of immediate completion, exact
+dependency minimality, liveness or deployed duration. A valid pre-FIFO
+duration input may extend the conditional timing bound without extending
+the wait coverage or changing the incomplete whole-call status.
+
+### Service variant and evidence matrix for #41 and #43
+
+The matrix distinguishes the existing evidence at `213c27a` from the
+required policy once #41/#42 are implemented. No new variant is claimed
+to have been checked by this specification.
+
+| Variant | Current evidence | Required service classification |
+| --- | --- | --- |
+| Exact #23 reference service | #35 checked callback equations for its compiled artifact; ordinary FIFO and reply regressions | Checked only for an applicable trusted record tied to the inspected bytes; otherwise assumed with explicit contract or not established. |
+| Renamed static service/module | Accepted in the combined rename/variable/multiplier regression; #34 checks caller target resolution | Assumed with explicit contract or not established unless a separate applicable checked record exists. |
+| Renamed variables only | Accepted by normalization; no independent service refinement check | Same policy; lexical changes alone do not establish artifact equivalence. |
+| Changed observation tag only | Matcher accepts atom tags; no general callback refinement proof for changed tag | Same policy; preserve the absence of interference from observation. |
+| Changed integer multiplier only | Standard matcher accepts integer multiplier; #35 trace model parameterized but callback equation uses 2 | Same policy; do not infer payload/refinement proof or timing from the model parameter. |
+| Changed participating helper or non-FIFO queue operation | Matcher checks participating shapes; queue-change rejection regression | Unsupported when matching fails; an explicit assumption must not override rejection. |
+| State-changing custom callback or unsupported continuation | Matcher checks defaults and excludes continuations; reset-queue regression | Unsupported for unrecognized/default-replacement behavior. |
+| Changed reply destination, zero-input direct reply | Existing unsupported-reply regressions | Unsupported deferred path with existing diagnostic, even with an assumption. |
+| Unresolved caller/service or invalid decoded input | Existing incomplete/rejection regressions | Not established (or invalid options for malformed API input); existing diagnostic, no coverage. |
+| Reference service without a matching trusted record, or mismatched record | New evidence checks required | Not established by default; explicitly assumed only if the recognized path and independent contract are supplied. Never checked solely by module identity or matcher success. |
+
+In testing accepted services with evidence, repeat both interval requests
+and retain #28's immediate, pre-dispatch and held-admission scenarios,
+matching receipt, overlapping predecessors, deduplication and rejection
+checks. #41 checks the chosen concrete implementation and delivers its
+record/lemmas. #42 implements evidence classification and its
+preservation through the checked report path. #43 tests each variant and
+documents actual outcomes. #37 must use the resulting relation and
+record applicability, rather than treating the existing
+`AcceptedSource.reply` success premise as a proof of service refinement.
+No new analysis, proof execution or artifact reproduction is asserted by
+this design decision.
+
 ## Public option normalization and aggregation
 
 The #36 check in `mix test.lean` translates the production
