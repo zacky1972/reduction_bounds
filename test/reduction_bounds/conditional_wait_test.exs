@@ -47,21 +47,36 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert Enum.map(result.cases, & &1.at_entry) == states
   end
 
-  test "immediate and held admission give the same FIFO guarantee and expose the whole-call gap" do
+  test "immediate, pre-dispatch and held admission give the same scoped FIFO guarantee" do
     idle = OneSlotFIFO.expectation(:idle)
-    immediate = observed_idle_entry(false)
-    held = observed_idle_entry(true)
-    assert immediate == held and held == idle.at_entry
+    immediate = observed_idle_entry(:immediate)
+    assert immediate == idle.at_entry
 
     assert {:ok, fifo} = analyze(entry_states: [immediate])
-    assert {:ok, whole} = analyze(entry_states: [held], interval: :call_send_to_reply)
+    assert fifo.status == :complete
+    assert fifo.covered_interval == idle.interval
+    assert fifo.uncovered_phases == []
+    assert fifo.diagnostics == []
+    assert fifo.dependencies == [%{condition: :always, event: idle.reply_wait}]
+    assert fifo.reply == %{kind: :deferred, destination: :original_from}
 
+    assert {:ok, whole} = analyze(entry_states: [immediate], interval: :call_send_to_reply)
     assert whole.status == :incomplete
     assert whole.diagnostics == [:uncovered_pre_queue_interval]
     assert whole.uncovered_phases == [:delivery_and_dispatch, :dispatch_to_fifo_entry]
     assert whole.covered_interval == fifo.covered_interval
     assert whole.dependencies == fifo.dependencies
     assert whole.cases == fifo.cases
+    assert whole.reply == fifo.reply
+    assert whole.timing.requested_upper_bound == nil
+
+    for scenario <- [:before_dispatch, :after_dispatch] do
+      entry = observed_idle_entry(scenario)
+      assert entry == immediate
+
+      assert {:ok, ^fifo} = analyze(entry_states: [entry])
+      assert {:ok, ^whole} = analyze(entry_states: [entry], interval: :call_send_to_reply)
+    end
   end
 
   test "a reply to another request from the same process cannot complete the waiting request" do
@@ -385,15 +400,35 @@ defmodule ReductionBounds.ConditionalWaitTest do
     |> Enum.map(&elem(&1, 1))
   end
 
-  defp observed_idle_entry(hold?) do
-    admission = if hold?, do: {:hold, :target}, else: :open
+  defp observed_idle_entry(scenario) do
+    admission = if scenario == :after_dispatch, do: {:hold, :target}, else: :open
     service = start_supervised!({Service, observer: self(), admission: admission})
     assert :ok = Service.release_initialization(service)
     assert_receive {:one_slot_fifo, {:released, :initialization}}, 1_000
-    caller = Task.async(fn -> Caller.check(:target, 7) end)
+    assert %{active: :idle, queue: queue} = :sys.get_state(service)
+    assert :queue.is_empty(queue)
+
+    {caller, from} =
+      if scenario == :before_dispatch do
+        # A suspended GenServer cannot dispatch an application call. Wait for
+        # the actual call send, not a notification preceding GenServer.call.
+        assert :ok = :sys.suspend(service)
+
+        try do
+          call = start_traced_call(service)
+          refute_received {:one_slot_fifo, {:dispatched, :target}}
+          refute_received {:one_slot_fifo, {:entered, :target, _}}
+          call
+        after
+          :ok = :sys.resume(service)
+        end
+      else
+        start_traced_call(service)
+      end
+
     assert_receive {:one_slot_fifo, {:dispatched, :target}}, 1_000
 
-    if hold? do
+    if scenario == :after_dispatch do
       assert Service.complete(service, :target) == {:error, :not_active}
       refute_received {:one_slot_fifo, {:entered, :target, _}}
       assert :ok = Service.open_admission(service)
@@ -401,10 +436,38 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
     assert_receive {:one_slot_fifo, {:entered, :target, entry}}, 1_000
     assert_receive {:one_slot_fifo, {:granted, :target}}, 1_000
+    assert %{active: {:target, 7, ^from}} = :sys.get_state(service)
     assert :ok = Service.complete(service, :target)
     assert_receive {:one_slot_fifo, {:completed, :target}}, 1_000
     assert Task.await(caller) == {:ok, 14}
     assert :ok = stop_supervised(Service)
     entry
+  end
+
+  defp start_traced_call(service) do
+    start = make_ref()
+
+    caller =
+      Task.async(fn ->
+        receive do
+          ^start -> Caller.check(:target, 7)
+        end
+      end)
+
+    pid = caller.pid
+    assert :erlang.trace(pid, true, [:send, {:tracer, self()}]) == 1
+
+    try do
+      send(pid, start)
+
+      assert_receive {:trace, ^pid, :send,
+                      {:"$gen_call", {^pid, _tag} = from, {:check, :target, 7}}, destination},
+                     1_000
+
+      assert destination in [service, Service, {Service, node()}]
+      {caller, from}
+    after
+      :erlang.trace(pid, false, [:send])
+    end
   end
 end

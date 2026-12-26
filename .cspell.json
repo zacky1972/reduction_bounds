@@ -44,6 +44,22 @@
     "unmodeled",
     "nonterminal",
     "nosuspend",
-    "primop"
+    "primop",
+    "andalso",
+    "badmatch",
+    "congr",
+    "Dbgi",
+    "dsimp",
+    "Dups",
+    "foldr",
+    "hordinal",
+    "mapfold",
+    "Microsteps",
+    "Nodup",
+    "nodup",
+    "Repr",
+    "rootname",
+    "subissues",
+    "workstream"
   ]
 }

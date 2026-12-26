@@ -468,6 +468,12 @@ theorem matchedIdleDispatchTraces :
         immediate.fifoEvents = delayed.fifoEvents :=
   ⟨target, idle, idleExecution, dispatchPaused, rfl, by decide, rfl⟩
 
+-- Both witnesses actually return, rather than merely sharing a finite prefix.
+example : idleExecution.finish = .returned ∧ dispatchPaused.finish = .returned ∧
+    idleExecution.fifoEvents.getLast? = some (.receivedReply target.replyTo) ∧
+    dispatchPaused.fifoEvents.getLast? = some (.receivedReply target.replyTo) :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
 example : observedWaits target.replyTo idleExecution.fifoEvents =
     [.matchingReply target.replyTo] := by decide
 
@@ -493,6 +499,10 @@ example : Covers (analyze input .queueEntryToReply) initializing .initialization
 
 example : Covers (analyze input .queueEntryToReply) idle (.matchingReply target.replyTo) :=
   fixtureCoverage idleExecution (by decide) _ (by decide)
+
+-- Exercise the same coverage theorem with the pre-dispatch wait witness.
+example : Covers (analyze input .queueEntryToReply) idle (.matchingReply target.replyTo) :=
+  fixtureCoverage dispatchPaused (by decide) _ (by decide)
 
 example : Covers (analyze input .queueEntryToReply) queued (.predecessorCompletion second) :=
   fixtureCoverage queuedExecution (by decide) _ (by decide)

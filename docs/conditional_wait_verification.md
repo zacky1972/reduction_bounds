@@ -27,13 +27,58 @@ persistent verification cache.
 | Aggregation across feasible entries | The #36 proof checks the production adapter's stable deduplication and dependency union. Public regressions check overlapping predecessors and duplicate entry states. |
 | Elapsed-time assumptions | Lean checks the arithmetic for a FIFO entry and preservation of a scoped bound. The timing conversion adds a whole-call allowance only in the assumed-bound branch. The reduction of several feasible cases uses the maximum of the per-entry bounds; each chosen bound must be valid for the actual interval. Deployment measurements and timing assumptions belong to #29. |
 
-The #28 theorem provides immediate and pre-dispatch-wait traces with the
-same idle FIFO entry and the same suffix. The Lynx bridge applies the
-same case theorem to both. The runtime regression exercises the gate
-after dispatch and before FIFO entry and compares it with immediate
-admission. The report retains both pre-queue phases as uncovered for a
-whole-call request. The Elixir analyzer runs independently of the
-development-time Lean check.
+## Pre-admission regression (#28)
+
+The theorem `matchedIdleDispatchTraces` in `lean/conditional_wait.lean`
+provides immediate and pre-dispatch-wait traces for the same call and
+idle FIFO-entry state, with identical FIFO event suffixes. Additional
+Lean examples check that both witnesses return with receipt of the
+matching reply as their last FIFO event, and instantiate the scoped
+coverage theorem for the delayed witness as well as the immediate one.
+The Lynx bridge uses the same per-entry case theorem for both; it does
+not establish coverage before FIFO entry.
+
+The public API regression in `test/reduction_bounds/conditional_wait_test.exs`
+exercises three scenarios using the actual fixture caller and service:
+
+- Immediate admission (no intentionally imposed pre-entry gate).
+- A call sent before handler dispatch: suspend the idle service with
+  `:sys.suspend/1`, trace the actual caller's `$gen_call` send, and resume
+  only after observing that send while the service is still suspended.
+  This checks a delivery/dispatch wait without assuming that the signal
+  has already reached the mailbox at the point of the send observation.
+- Admission held after dispatch, using the fixture gate before FIFO entry.
+
+Each scenario observes the same idle and empty FIFO-entry snapshot,
+slot grant and completion, checks that the active request retains the
+original traced `from`, and awaits the caller's matching reply. The
+regression compares the entire public report for each requested
+interval across all three scenarios. FIFO-entry results are complete
+and include the required matching-reply dependency; whole-call results
+retain that FIFO coverage but remain incomplete with
+`:delivery_and_dispatch` and `:dispatch_to_fifo_entry` uncovered. No
+whole-call elapsed-time upper bound is inferred without timing inputs.
+
+The regression uses explicit synchronization, not elapsed-time sleeps or
+a presumed scheduler order. Assertion timeouts are test watchdogs only.
+The suspension and send trace are test instrumentation, not deployment
+timing evidence; the analyzer does not analyze the suspension itself
+or statically bound the latency of OTP delivery or dispatch. The
+Elixir analyzer runs independently of the development-time Lean check.
+
+To check the regression, the model examples, and the compiled result
+and public API bridges, run:
+
+```sh
+mix test test/reduction_bounds/conditional_wait_test.exs
+mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs
+mix test
+mix test.lean
+```
+
+The full source-to-public-result correspondence remains subject to
+the independent contracts tracked in #37. Runtime timing calibration
+and validation remain in #29.
 
 ## Reproduction and toolchain
 
