@@ -344,9 +344,11 @@ def rawEntries (encode : ReplyEncoding) (entries : List Entry) : Term :=
 def optionsTerm (options : Term) (interval : Interval) (entries : Term) : Term :=
   .map [key "entry_states" entries, key "interval" (encodeInterval interval), key "timing" options]
 
-def assumptionsTerm (entries : Term) : Term :=
-  .map [key "entry_states" entries, key "entry_state_coverage" (atom "caller_assumption"),
+def assumptionsValues (entries : Term) : List (Term × Term) :=
+  [key "entry_states" entries, key "entry_state_coverage" (atom "caller_assumption"),
     key "runtime" (atom "stable_local_registration_and_fresh_request_ids")]
+
+def assumptionsTerm (entries : Term) : Term := .map (assumptionsValues entries)
 
 def callTerm (site server request : Term) : Term :=
   .map [key "call_site" site, key "server" server, key "request" request]

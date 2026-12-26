@@ -1,7 +1,7 @@
 defmodule ReductionBounds.ConditionalWait do
   @moduledoc false
 
-  alias ReductionBounds.ConditionalWait.{Adapter, Options, Source}
+  alias ReductionBounds.ConditionalWait.{Adapter, Options, Result, ServiceEvidence, Source}
 
   @type interval :: ReductionBounds.conditional_wait_interval()
   @type request_id :: ReductionBounds.conditional_wait_request_id()
@@ -13,13 +13,30 @@ defmodule ReductionBounds.ConditionalWait do
 
   @spec analyze({module(), atom(), 2}, keyword()) :: {:ok, result()} | {:error, :invalid_options}
   def analyze(site, options) do
-    analyze_with(
+    analyze_with_evidence(
       site,
       options,
       &Source.read_modules/1,
       &Source.caller_definitions/2,
-      &Source.resolve_reply/2
+      &Source.resolve_reply/2,
+      &ServiceEvidence.classify/2
     )
+  end
+
+  # The existing proved analyzer constructs a provisional FIFO report. It is
+  # never returned publicly without evidence classification and the coverage gate.
+  defp analyze_with_evidence(
+         site,
+         options,
+         read_modules,
+         caller_definitions,
+         resolve_reply,
+         classify
+       ) do
+    with {:ok, report} <-
+           analyze_with(site, options, read_modules, caller_definitions, resolve_reply) do
+      {:ok, Result.certify(report, classify.(report, options))}
+    end
   end
 
   # Keep the BEAM and service-matcher calls at an explicit boundary for the Lean proof.

@@ -101,6 +101,77 @@ defmodule ReductionBounds.ConditionalWait.Result do
     }
   end
 
+  # The provisional report comes from the checked aggregation kernel. The
+  # evidence gate either keeps its exact FIFO coverage or rejects it, while
+  # retaining the applicable evidence even on earlier no-coverage paths.
+  @spec certify(map(), ReductionBounds.conditional_wait_service_correspondence()) ::
+          ReductionBounds.conditional_wait_result()
+  def certify(%{assumptions: assumptions} = report, evidence) do
+    certify_report(report, evidence, :maps.put(:service_correspondence, evidence, assumptions))
+  end
+
+  defp certify_report(
+         %{
+           covered_interval: nil,
+           call_site: site,
+           server: server,
+           request: request,
+           reply: reply,
+           requested_interval: interval,
+           diagnostics: [reason],
+           timing: timing
+         },
+         _evidence,
+         assumptions
+       ),
+       do: reject(site, {server, request, reply}, interval, reason, assumptions, timing)
+
+  defp certify_report(
+         %{
+           call_site: site,
+           server: server,
+           request: request,
+           requested_interval: interval,
+           cases: cases,
+           dependencies: deps,
+           timing: timing
+         },
+         %{status: status},
+         assumptions
+       )
+       when status in [:checked, :assumed],
+       do: finish(site, server, request, interval, cases, deps, assumptions, timing)
+
+  defp certify_report(
+         %{
+           call_site: site,
+           server: server,
+           request: request,
+           reply: reply,
+           requested_interval: interval,
+           timing: %{fifo_assumptions: fifo, pre_queue_allowance: pre}
+         },
+         _evidence,
+         assumptions
+       ) do
+    timing = %{
+      unit: :microsecond,
+      fifo_assumptions: fifo,
+      pre_queue_allowance: pre,
+      fifo_upper_bound: nil,
+      requested_upper_bound: nil
+    }
+
+    reject(
+      site,
+      {server, request, reply},
+      interval,
+      :service_correspondence_not_established,
+      assumptions,
+      timing
+    )
+  end
+
   @spec fifo_duration(
           term(),
           non_neg_integer(),

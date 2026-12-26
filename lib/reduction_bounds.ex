@@ -1280,6 +1280,15 @@ defmodule ReductionBounds do
   @typedoc "The interval requested for conditional FIFO wait analysis."
   @type conditional_wait_interval :: :queue_entry_to_reply | :call_send_to_reply
 
+  @typedoc "Service correspondence evidence, independently of interval coverage."
+  @type conditional_wait_service_correspondence :: %{
+          status: :checked | :assumed | :not_established | :unsupported,
+          contract: :one_slot_fifo_v1 | nil,
+          service: module() | nil,
+          beam_sha256: String.t() | nil,
+          evidence_id: String.t() | nil
+        }
+
   @typedoc """
   The conditional FIFO wait report, including the covered interval, dependencies,
   assumptions, timing, and diagnostics. See the [conditional wait guide](docs/examples/conditional_wait.md)
@@ -1299,7 +1308,12 @@ defmodule ReductionBounds do
           uncovered_phases: [atom()],
           dependencies: [map()],
           cases: [map()],
-          assumptions: map(),
+          assumptions: %{
+            entry_states: [map()],
+            entry_state_coverage: :caller_assumption,
+            runtime: :stable_local_registration_and_fresh_request_ids,
+            service_correspondence: conditional_wait_service_correspondence()
+          },
           timing: map(),
           diagnostics: [term()]
         }
@@ -1313,6 +1327,12 @@ defmodule ReductionBounds do
   Use `:queue_entry_to_reply` for the FIFO guarantee or `:call_send_to_reply`
   to also request the pre-queue interval. See the conditional wait guide for
   the recognized code shape, result fields, and optional timing contracts.
+
+  A matching trusted service record is required for checked correspondence.
+  Otherwise, use `service_correspondence: :assume_one_slot_fifo_v1` only when
+  the independent service contract is justified. Without either, a recognized
+  service has no covered interval. Evidence is reported in
+  `assumptions.service_correspondence`; it is separate from coverage status.
   """
   @spec analyze_conditional_wait({module(), atom(), 2}, keyword()) ::
           {:ok, conditional_wait_result()} | {:error, :invalid_options}

@@ -1,5 +1,5 @@
 defmodule ReductionBounds.ConditionalWaitOTPProofTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
 
   alias ReductionBounds.ConditionalWait.{ServiceEvidence, Source}
   alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
@@ -60,6 +60,7 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
 
     record = evidence_record(binary, core, rewritten_core, files, reports, configuration)
     assert_applicability(record, modules)
+    assert_public_evidence(record, beams)
     persist_evidence(record)
   end
 
@@ -225,6 +226,71 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
 
     assert :ok = Source.resolve_reply(compressed_modules, call)
     assert :not_established = lookup.([record], compressed_modules, @site, @arguments, config)
+  end
+
+  defp assert_public_evidence(record, beams) do
+    key = :conditional_wait_service_evidence
+    previous = Application.fetch_env(:reduction_bounds, key)
+
+    try do
+      Application.put_env(:reduction_bounds, key, %{
+        records: [record],
+        configuration: record.configuration
+      })
+
+      options = [
+        arguments: @arguments,
+        beam_binaries: beams,
+        entry_states: [%{holder: :idle, queued: []}]
+      ]
+
+      assert {:ok, fifo} = ReductionBounds.analyze_conditional_wait(@site, options)
+      assert fifo.status == :complete
+
+      assert fifo.assumptions.service_correspondence == %{
+               status: :checked,
+               contract: :one_slot_fifo_v1,
+               service: Service,
+               beam_sha256: record.beam_sha256,
+               evidence_id: record.evidence_id
+             }
+
+      assumed = Keyword.put(options, :service_correspondence, :assume_one_slot_fifo_v1)
+      assert {:ok, ^fifo} = ReductionBounds.analyze_conditional_wait(@site, assumed)
+
+      whole_options = Keyword.put(options, :interval, :call_send_to_reply)
+      assert {:ok, whole} = ReductionBounds.analyze_conditional_wait(@site, whole_options)
+      assert whole.status == :incomplete
+      assert whole.covered_interval == fifo.covered_interval
+      assert whole.dependencies == fifo.dependencies
+      assert whole.assumptions.service_correspondence == fifo.assumptions.service_correspondence
+
+      empty = Keyword.put(options, :entry_states, [])
+      assert {:ok, missing} = ReductionBounds.analyze_conditional_wait(@site, empty)
+      assert missing.diagnostics == [:missing_entry_states]
+      assert missing.assumptions.service_correspondence == fifo.assumptions.service_correspondence
+
+      changed =
+        Enum.map(beams, fn
+          beam when beam == record.beam -> :zlib.gzip(beam)
+          beam -> beam
+        end)
+
+      assert {:ok, mismatch} =
+               ReductionBounds.analyze_conditional_wait(
+                 @site,
+                 Keyword.put(options, :beam_binaries, changed)
+               )
+
+      assert mismatch.diagnostics == [:service_correspondence_not_established]
+      assert mismatch.covered_interval == nil
+      assert mismatch.assumptions.service_correspondence.status == :not_established
+    after
+      case previous do
+        {:ok, value} -> Application.put_env(:reduction_bounds, key, value)
+        :error -> Application.delete_env(:reduction_bounds, key)
+      end
+    end
   end
 
   defp persist_evidence(record) do

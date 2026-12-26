@@ -1,7 +1,7 @@
 defmodule ReductionBounds.ConditionalWaitTest do
   use ExUnit.Case, async: false
 
-  alias ReductionBounds.ConditionalWait.Source
+  alias ReductionBounds.ConditionalWait.{ServiceEvidence, Source}
   alias ReductionBounds.Fixtures.OneSlotFIFO
   alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
   alias ReductionBounds.TestFixtures
@@ -15,6 +15,10 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
       assert {:ok, result} = analyze(entry_states: [expected.at_entry])
       assert result.status == :complete
+
+      assert %{status: :assumed, contract: :one_slot_fifo_v1, evidence_id: nil} =
+               result.assumptions.service_correspondence
+
       assert result.call_site == expected.call_site
       assert result.server == expected.server
       assert result.request == {:check, :target, 7}
@@ -29,6 +33,63 @@ defmodule ReductionBounds.ConditionalWaitTest do
 
       assert List.last(entry.dependencies) == %{condition: :always, event: expected.reply_wait}
     end
+  end
+
+  test "without evidence or opt-in a recognized service has no public coverage" do
+    beams = TestFixtures.one_slot_fifo_beams()
+    assert {:ok, modules} = Source.read_modules(beams)
+    sha = ServiceEvidence.digest(Map.fetch!(modules, Service))
+    idle = OneSlotFIFO.expectation(:idle).at_entry
+    fifo = %{initialization: 3, predecessor: 4, target: 5, handoff_and_reply: 6}
+
+    for interval <- [:queue_entry_to_reply, :call_send_to_reply] do
+      assert {:ok, result} =
+               ReductionBounds.analyze_conditional_wait(@site,
+                 beam_binaries: beams,
+                 arguments: [:target, 7],
+                 entry_states: [idle],
+                 interval: interval,
+                 timing: [fifo: fifo, pre_queue: {:assumed_upper_bound, 9}]
+               )
+
+      assert result.status == :incomplete
+      assert result.covered_interval == nil
+      assert result.dependencies == []
+      assert result.cases == []
+      assert result.reply.destination == :original_from
+      assert result.request == {:check, :target, 7}
+      assert result.diagnostics == [:service_correspondence_not_established]
+      assert :fifo_entry_to_matching_reply in result.uncovered_phases
+      assert result.timing.fifo_assumptions == fifo
+      assert result.timing.pre_queue_allowance == {:assumed_upper_bound, 9}
+      assert result.timing.fifo_upper_bound == nil
+      assert result.timing.requested_upper_bound == nil
+
+      assert result.assumptions.service_correspondence == %{
+               status: :not_established,
+               contract: nil,
+               service: Service,
+               beam_sha256: sha,
+               evidence_id: nil
+             }
+
+      if interval == :call_send_to_reply do
+        assert result.uncovered_phases == [
+                 :delivery_and_dispatch,
+                 :dispatch_to_fifo_entry,
+                 :fifo_entry_to_matching_reply
+               ]
+      end
+    end
+
+    assert {:ok, missing} =
+             ReductionBounds.analyze_conditional_wait(@site,
+               beam_binaries: beams,
+               arguments: [:target, 7]
+             )
+
+    assert missing.diagnostics == [:missing_entry_states]
+    assert missing.assumptions.service_correspondence.status == :not_established
   end
 
   test "retains every feasible predecessor and states the condition for each wait" do
@@ -127,6 +188,7 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert result.status == :complete
     assert result.server == server
     assert result.reply.destination == :original_from
+    assert result.assumptions.service_correspondence.status == :assumed
   end
 
   test "marks a changed reply destination and a changed queue operation incomplete" do
@@ -160,6 +222,9 @@ defmodule ReductionBounds.ConditionalWaitTest do
       assert result.diagnostics == [reason]
       assert result.covered_interval == nil
       assert result.reply == nil
+      assert result.assumptions.service_correspondence.status == :unsupported
+      assert result.assumptions.service_correspondence.contract == nil
+      assert result.assumptions.service_correspondence.evidence_id == nil
     end)
   end
 
@@ -189,6 +254,7 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert {:ok, result} = analyze([])
     assert result.diagnostics == [:missing_entry_states]
     assert result.status == :incomplete
+    assert result.assumptions.service_correspondence.status == :assumed
   end
 
   test "a custom callback that can reset the queue defeats coverage for the service" do
@@ -373,7 +439,16 @@ defmodule ReductionBounds.ConditionalWaitTest do
           [arguments: [:target, 7], arguments: [:target, 8]],
           [arguments: [:target, 7], unknown: true],
           [arguments: [:target, 7], timing: [fifo: nil, fifo: nil]],
-          [arguments: [:target, 7], timing: [unknown: true]]
+          [arguments: [:target, 7], timing: [unknown: true]],
+          [arguments: [:target, 7], service_correspondence: nil],
+          [arguments: [:target, 7], service_correspondence: :checked],
+          [arguments: [:target, 7], service_correspondence: :assumed],
+          [arguments: [:target, 7], service_correspondence: %{status: :checked}],
+          [
+            arguments: [:target, 7],
+            service_correspondence: :assume_one_slot_fifo_v1,
+            service_correspondence: :assume_one_slot_fifo_v1
+          ]
         ] do
       assert {:error, :invalid_options} = ReductionBounds.analyze_conditional_wait(@site, options)
     end
@@ -385,7 +460,11 @@ defmodule ReductionBounds.ConditionalWaitTest do
     ReductionBounds.analyze_conditional_wait(
       site,
       Keyword.merge(
-        [beam_binaries: TestFixtures.one_slot_fifo_beams(), arguments: [:target, 7]],
+        [
+          beam_binaries: TestFixtures.one_slot_fifo_beams(),
+          arguments: [:target, 7],
+          service_correspondence: :assume_one_slot_fifo_v1
+        ],
         options
       )
     )

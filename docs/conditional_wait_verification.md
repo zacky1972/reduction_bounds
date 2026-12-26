@@ -391,7 +391,7 @@ options. A record digest provides integrity, not authentication; only
 records retained from successful, trusted verification builds may be
 provisioned. The normal analyzer does not run Lean or read these files.
 The report classification and trusted record provisioning interface are
-reserved for #42. Runtime agreement with the selected configuration and
+implemented by #42, as described below. Runtime agreement with the selected configuration and
 all independent premises below are still required.
 
 ### Independent service and deployment contracts
@@ -462,12 +462,12 @@ Liveness, crashes, forged messages, arbitrary OTP internals, general
 decoder equivalence and deployed worst-case elapsed time are not proved
 by this service contract.
 
-### Public report contract for #42
+### Public report contract (#42)
 
 Keep coverage status separate from service correspondence evidence.
-Introduce a service correspondence entry in `report.assumptions` as
+The analyzer includes a service correspondence entry in `report.assumptions` as
 `service_correspondence`, with the following semantic fields. The
-field and value names are the target interface for #42:
+field and value names are the implemented interface:
 
 | Field | Meaning |
 | --- | --- |
@@ -482,7 +482,7 @@ evidence where resolution established them. A checked record is not
 lost merely because entry snapshots are absent or the requested
 interval extends outside the FIFO.
 
-Recognize the explicit analysis option
+The explicit analysis option is
 `service_correspondence: :assume_one_slot_fifo_v1` to request conditional
 treatment of a recognized service whose checked record is unavailable.
 The default (option omitted) does not assume service correspondence.
@@ -531,6 +531,54 @@ identified premises, not a proof of immediate completion, exact
 dependency minimality, liveness or deployed duration. A valid pre-FIFO
 duration input may extend the conditional timing bound without extending
 the wait coverage or changing the incomplete whole-call status.
+
+### Production report gate and proof interface (#42)
+
+The existing compiled `analyze_with/5` kernel computes a provisional
+report using the #36 aggregation and existing source resolution. It is
+not returned by the public API directly. The new
+`analyze_with_evidence/6` wrapper receives the same three source
+functions plus `ServiceEvidence.classify/2`. The latter classifies the
+resolved identity and recognized or rejected path recorded by the kernel.
+It re-indexes the same validated input binaries for exact BEAM identity
+checking through #41's `ServiceEvidence.lookup/5`. This extra indexing
+is an intentional separation from the translated aggregation kernel.
+No checked label is granted from a caller-supplied option.
+
+The trusted application configuration key
+`:conditional_wait_service_evidence` contains a map with `records` and
+`configuration` fields. These must be provisioned by the application's
+trusted administrator from independently retained successful verification
+records and the selected verified configuration. No file is loaded
+automatically. The [example](examples/conditional_wait.md#provisioning-checked-evidence)
+shows the explicit provisioning procedure. The implementation checks
+record integrity and exact BEAM bytes, not record authenticity or actual
+deployment identity.
+
+The compiled `Result.certify/2` gate is applied before returning any
+successful API result. It preserves all earlier rejection diagnostics,
+including missing entries, and the evidence if known. Only eligible
+correspondence retains the provisional interval, cases, dependency union
+and timing. Otherwise the gate returns no coverage or timing bound and
+retains the supplied timing contracts as assumptions. The classifier is
+an independent boundary in the Lean proof, not an axiom that a successful
+matcher proves refinement.
+
+The existing #27 and #36 kernel theorems remain in place. The additional
+compiled equations `certifyReportExact`, `certifyRejectionExact`, and
+`certifyMissingExact` check the gate for both intervals. The
+`certifiedExact` wrapper equation composes the existing provisional
+analysis with the classified evidence and the gate; `certifiedPublicReport`
+and `certifiedDependency` preserve the applicable dependency union and
+scope under checked or assumed correspondence. `certifiedRejection` and
+`certifiedMissingCorrespondence` retain earlier errors or remove coverage,
+respectively. The option proof checks the duplicate-key rule and rejects
+an explicit nil service option; only the declared assumption is accepted
+when the option is present. The checker still relies on its explicit
+source-boundary premises, including the independently provisioned
+classification; it does not prove provenance of application configuration
+or universal service refinement. The final deployment composition remains
+the work of #37.
 
 ### Service variant and evidence matrix for #41 and #43
 
@@ -602,12 +650,14 @@ and public API composition to #37.
 
 ## Composition at the public API boundary
 
-The #37 proof in `lean/conditional_wait_public.lean` runs in
+The existing provisional composition and the #42 evidence gate in
+`lean/conditional_wait_public.lean` run in
 `mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs`.
-It checks the compiled `ConditionalWait.analyze_with/5` reached by
+It checks the compiled `ConditionalWait.analyze_with/5` kernel and
+`analyze_with_evidence/6` wrapper reached by
 `ReductionBounds.analyze_conditional_wait/2`. The public wrapper supplies
-`Source.read_modules/1`, `Source.caller_definitions/2`, and
-`Source.resolve_reply/2`. The Lean function applies the translated
+`Source.read_modules/1`, `Source.caller_definitions/2`,
+`Source.resolve_reply/2` and `ServiceEvidence.classify/2`. The Lean function applies the translated
 analysis to those same function identities and states their results as
 dispatcher premises. The translation includes the production normalizer,
 decoded caller resolver, branch selection, report construction, and
@@ -620,8 +670,10 @@ aggregation. It uses the axiom audit without translation cutoffs.
 | #35 OTP execution | The matched service/reply check must succeed and the runtime execution must follow the checked FIFO transitions, with fresh reply identities and the original `from`. The callback correspondence is for the accepted #23 fixture under the OTP FIFO queue contract, serialized callback updates, and normal local infinite-timeout calls. For other service code, the API proof requires the same trace correspondence. |
 | #36 public result | Accepted normalization feeds the supplied snapshots and timing contract to the adapter. Each feasible entry must be represented among the caller's snapshots. The identity encoding is canonical and injective. Deduplication and aggregation keep an applicable dependency for every required modeled wait of the actual FIFO trace. |
 
-`publicCoverage` relates the returned dependency union to all waits
-observed or still pending in the FIFO trace. `publicEndpoint` proves that
+`publicCoverage` relates the provisional dependency union to all waits
+observed or still pending in the FIFO trace. `certifiedPublicReport` and `certifiedDependency` carry that guarantee
+through the public gate for eligible correspondence.
+`publicEndpoint` proves that
 a returning trace ends in receipt of the original matching reply.
 The covered interval begins at FIFO entry. A request for
 `:call_send_to_reply` returns incomplete status and lists both

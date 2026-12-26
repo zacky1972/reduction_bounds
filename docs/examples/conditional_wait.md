@@ -7,10 +7,10 @@ The analysis runs entirely in Elixir over the supplied BEAM data.
 
 ## Example
 
-This example describes the current implementation before #42. A
-`:complete` report in this example is conditional on the stated source
-and runtime assumptions; it does not indicate that the specific
-compiled service artifact has a checked correspondence record.
+This example explicitly assumes the service correspondence contract.
+A `:complete` report is conditional on that contract and the independent
+runtime assumptions; it does not indicate that the compiled service
+artifact has a checked correspondence record.
 
 In `iex -S mix` at the repository root, compile the one-slot fixture from
 Issue #23 and pass the resulting BEAM binaries to the analyzer.
@@ -27,6 +27,7 @@ site = {ReductionBounds.Fixtures.OneSlotFIFO.Caller, :check, 2}
   ReductionBounds.analyze_conditional_wait(site,
     beam_binaries: beams,
     arguments: [:target, 7],
+    service_correspondence: :assume_one_slot_fifo_v1,
     entry_states: [
       %{holder: :initialization, queued: []},
       %{holder: :idle, queued: []},
@@ -37,6 +38,7 @@ site = {ReductionBounds.Fixtures.OneSlotFIFO.Caller, :check, 2}
 :complete = report.status
 {{:entered, :target}, {:reply_received, :target}} = report.covered_interval
 %{kind: :deferred, destination: :original_from} = report.reply
+true = report.assumptions.service_correspondence.status in [:assumed, :checked]
 
 # Use an entry case to read the ordered admission waits and matching reply.
 Enum.map(report.cases, &{&1.at_entry, &1.admission_waits, &1.reply_wait})
@@ -85,14 +87,12 @@ changed queue or reply path outside the supported shape, the direct
 server rejection, and absent entry states report `:incomplete` with
 diagnostics. Malformed API options return `{:error, :invalid_options}`.
 
-## Service correspondence policy (#40, target contract)
+## Service correspondence policy (#40–#42)
 
 The milestone #2 scope decision is specified in the
 [certified service scope and independent contracts](../conditional_wait_verification.md#certified-service-scope-and-independent-contracts-40).
-This distinguishes the current recognition/coverage behavior above from
-the required report behavior of #42. The target option and report fields
-in this section are a design contract, not executable examples for the
-current analyzer.
+The implemented policy distinguishes recognition from checked or explicitly
+assumed correspondence and from interval coverage.
 
 The reference #23 compiled service is the initial checked subset. A
 successful match of an implementation with changed module/variable names,
@@ -103,7 +103,7 @@ Normal analysis does not launch Lean or Lynx. Binding supplied code to
 the deployed process and satisfying the runtime premises remain separate
 responsibilities, even for checked service evidence.
 
-The target report records `report.assumptions.service_correspondence`
+The report records `report.assumptions.service_correspondence`
 with status, contract, resolved service, input BEAM SHA-256 (if known) and
 checked evidence identifier (only for a checked record). Coverage status
 is independent:
@@ -115,7 +115,7 @@ is independent:
 | `:not_established` | No applicable checked record and no explicit service correspondence (or resolution failed). | Incomplete with no covered interval or guaranteed dependencies. |
 | `:unsupported` | The recognized service/deferred path check fails. | Incomplete with the existing rejection diagnostic; a contract cannot override the rejection. |
 
-The target optional keyword is
+The optional keyword is
 `service_correspondence: :assume_one_slot_fifo_v1`. It declares the
 operational contract, not proof success. Without that option or an
 applicable checked record, a recognized service without established
@@ -150,11 +150,39 @@ identity and failure policy are in the linked verification guide.
 the report contract, and #43 exercises the reference, renamed and other
 recognized or rejected service variants independently.
 
+### Provisioning checked evidence
+
+A trusted application administrator can provision a record retained from
+the successful #41 verification run, separately from the analysis call.
+For example, after independently verifying provenance and selecting the
+applicable checked configuration, load the local trusted record:
+
+```elixir
+record = path |> File.read!() |> :erlang.binary_to_term()
+
+Application.put_env(:reduction_bounds, :conditional_wait_service_evidence, %{
+  records: [record],
+  configuration: record.configuration
+})
+```
+
+Use this example only for an independently trusted local file produced
+by the verification build; do not decode external or untrusted records.
+The application environment is a trusted administration boundary, not
+a public analysis argument. The selected configuration must describe
+the verified build and the application must independently establish
+deployment agreement. A digest is not authentication. The checked
+record has precedence over the explicit assumption when applicable.
+No record directory is searched automatically, and the analyzer does
+not invoke Lean. A supplied BEAM must be byte-identical to the verified
+record, not merely compiled from the same source.
+
 ## FIFO entry and timing
 
 The default `interval: :queue_entry_to_reply` covers waits beginning at
 application FIFO entry and ending at receipt of the matching reply.
-With `interval: :call_send_to_reply`, the report retains the same
+When correspondence is established and the entry states are nonempty,
+with `interval: :call_send_to_reply`, the report retains the same
 `covered_interval` and FIFO dependencies. It reports `:incomplete` and
 lists `:delivery_and_dispatch` and `:dispatch_to_fifo_entry` as
 uncovered phases. An idle slot can coexist with a pending call before

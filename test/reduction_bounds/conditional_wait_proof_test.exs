@@ -36,6 +36,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
         waits_for: 2,
         finish: 8,
         reject: 6,
+        certify: 2,
         fifo_duration: 6,
         requested_bound: 3
       )
@@ -57,6 +58,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
       {Adapter, :maximum_duration, 2},
       {Result, :queue_waits, 2},
       {Options, :collect, 3},
+      {Options, :service_option?, 1},
       {Options, :binaries?, 1},
       {Options, :entries?, 2},
       {Options, :predecessors?, 3},
@@ -79,7 +81,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
         ],
         termination_suffixes: Map.new(recursive, &{&1, ~LEAN"partial_fixpoint"})
       )
-      |> Translation.translate(ConditionalWait, analyze_with: 5)
+      |> Translation.translate(ConditionalWait, analyze_with_evidence: 6)
 
     reports =
       Verification.verify!(translation,

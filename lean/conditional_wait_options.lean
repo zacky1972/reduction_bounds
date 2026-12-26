@@ -94,19 +94,20 @@ theorem suppliedFieldPreserved (items : List (String × Term)) (name : String) (
 
 def defaults : List (Term × Term) :=
   [key "arguments" (atom "nil"), key "beam_binaries" .nil, key "entry_states" .nil,
-    key "interval" (encodeInterval .queueEntryToReply), key "timing" .nil]
+    key "interval" (encodeInterval .queueEntryToReply), key "service_correspondence" (atom "nil"),
+    key "timing" .nil]
 
 theorem normalizeCollected (items : List (String × Term)) :
     «normalize/1» (keywordTerm items) =
       (match collectSpec defaults [] items with
       | none => .ok invalid
-      | some values => «validate/1» (.map values)) := by
+      | some values => «validate_service/2» (.map values) (keywordTerm items)) := by
   unfold «normalize/1»
   have collected := collectExact items defaults []
   change (do
     let parsed ← «collect/3» (keywordTerm items) (.map defaults) (.map [])
     match parsed with
-    | .tuple ⟨[.atom "ok", values]⟩ => «validate/1» values
+    | .tuple ⟨[.atom "ok", values]⟩ => «validate_service/2» values (keywordTerm items)
     | .atom "error" => pure invalid
     | other => .error (.error (.tuple #[atom "case_clause", other]))) = _
   rw [collected]
@@ -151,6 +152,7 @@ theorem validatedEntries (values : List (Term × Term)) (id input beams entries 
 theorem normalizedSuppliedEntries (items : List (String × Term)) (raw valuesWithEntries : Term)
     (collected : collectSpec defaults [] items = some values)
     (supplied : ("entry_states", raw) ∈ items)
+    (serviceValid : «service_option?/1» (keywordTerm items) = .ok (atom "true"))
     (id input beams rawTiming timing : Term) (interval : Interval)
     (lookup : Term.getMapKeys ((["arguments", "beam_binaries", "entry_states", "interval", "timing"]).map atom)
       (.map values) = [.list [id, input], beams, valuesWithEntries, encodeInterval interval, rawTiming])
@@ -165,7 +167,8 @@ theorem normalizedSuppliedEntries (items : List (String × Term)) (raw valuesWit
     rawTiming timing interval lookup requestId integerInput validBeams validEntries validTiming
   refine ⟨_, ?_, unchanged.trans (suppliedFieldPreserved items "entry_states" raw supplied collected)⟩
   rw [normalizeCollected, collected]
-  exact accept
+  unfold «validate_service/2»
+  rw [serviceValid] <;> exact accept
 
 theorem rejectsInvalidOptionsList (items : List (String × Term))
     (invalidKeys : collectSpec defaults [] items = none) :
@@ -350,6 +353,39 @@ theorem rejectsUnknownOption (value : Term) :
   apply rejectsInvalidOptionsList
   rfl
 
+
+/-- Explicit evidence labels do not pass the public option validator.
+Absence and the sole opt-in are distinguished even though collection uses
+a nil default. -/
+theorem defaultServiceOption :
+    «service_option?/1» .nil = .ok (atom "true") := by
+  rw [«service_option?/1».eq_def] <;> rfl
+
+theorem assumedServiceOption :
+    «service_option?/1» (keywordTerm [("service_correspondence", atom "assume_one_slot_fifo_v1")]) =
+      .ok (atom "true") := by
+  rw [«service_option?/1».eq_def] <;> rfl
+
+theorem nilServiceOptionRejected :
+    «normalize/1» (keywordTerm [("service_correspondence", atom "nil")]) = .ok invalid := by
+  rw [normalizeCollected]
+  change «validate_service/2» _ (keywordTerm [("service_correspondence", atom "nil")]) = _
+  unfold «validate_service/2»
+  rw [«service_option?/1».eq_def] <;> rfl
+
+theorem rejectedServiceOption (items : List (String × Term))
+    (collected : collectSpec defaults [] items = some values)
+    (invalidOption : «service_option?/1» (keywordTerm items) = .ok (atom "false")) :
+    «normalize/1» (keywordTerm items) = .ok invalid := by
+  rw [normalizeCollected, collected]
+  unfold «validate_service/2»
+  rw [invalidOption] <;> rfl
+
+theorem duplicateServiceOptionRejected (left right : Term) :
+    «normalize/1» (keywordTerm [("service_correspondence", left), ("service_correspondence", right)]) =
+      .ok invalid := by
+  apply rejectsInvalidOptionsList
+  rfl
 
 /-- The real public entry point passes this exact projection to the report
 adapter after resolution. BEAM binaries and call arguments are consumed

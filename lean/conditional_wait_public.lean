@@ -4,13 +4,13 @@ namespace ReductionBounds.ConditionalWait.PublicProof
 
 open Lynx (Dispatcher Term)
 open API
-open Elixir.ReductionBounds.ConditionalWait («analyze_with/5» «analyze_call/4»)
+open Elixir.ReductionBounds.ConditionalWait («analyze_with/5» «analyze_call/4» «analyze_with_evidence/6»)
 open Elixir.ReductionBounds.ConditionalWait.Options («normalize/1»)
 open Elixir.ReductionBounds.ConditionalWait.Source («resolve_decoded_call/3»)
 
 def siteTerm (caller name : String) : Term := .tuple #[atom caller, atom name, .integer 2]
 
-/-- The three function values supplied by `ConditionalWait.analyze/2`.
+/-- The three source function values supplied to the provisional analysis kernel.
 The equations below specify their returned values at the BEAM/service boundary. -/
 def sourceFunction (name : String) (arity : Nat) : Term :=
   .function true "Elixir.ReductionBounds.ConditionalWait.Source" name arity #[]
@@ -171,7 +171,7 @@ theorem acceptedPath (dispatcher : Dispatcher) {caller name server : String}
     (OptionsProof.publicReportInput values entries timing interval lookup), report]
   rfl
 
-/-- The concrete report after resolution is the checked #36 aggregation.
+/-- The provisional report after resolution is the checked #36 aggregation.
 The same report is used for every trace starting at a supplied entry. -/
 theorem publicReport (dispatcher : Dispatcher) {caller name server : String}
     (siteModule : caller ≠ "nil") (siteFunction : name ≠ "nil")
@@ -393,5 +393,142 @@ theorem missingEntries (dispatcher : Dispatcher) {caller name server : String}
         (AdapterProof.timingFields fifo pre (atom "nil") (atom "nil")))) :=
   acceptedPath dispatcher siteModule siteFunction options source lookup
     (AdapterProof.missingEntries interval (siteTerm caller name) (atom server) _ fifo pre)
+
+/-- Evidence lookup stays at the independent verification-source boundary,
+not inside the translated analysis. The actual public entry passes this
+function and the three source functions to the compiled wrapper. -/
+def evidenceFunction : Term :=
+  .function true "Elixir.ReductionBounds.ConditionalWait.ServiceEvidence" "classify" 2 #[]
+
+def analyzeCertified (dispatcher : Dispatcher) (site options : Term) : Except Lynx.Exception Term :=
+  «analyze_with_evidence/6» dispatcher site options (sourceFunction "read_modules" 1)
+    (sourceFunction "caller_definitions" 2) (sourceFunction "resolve_reply" 2) evidenceFunction
+
+def classifyEvidence (dispatcher : Dispatcher) (report options : Term) : Except Lynx.Exception Term :=
+  dispatcher.pure evidenceFunction #[report, options]
+
+theorem certifiedExact (dispatcher : Dispatcher) (site raw provisional evidence result : Term)
+    (computed : analyze dispatcher site raw = .ok (ok provisional))
+    (classified : classifyEvidence dispatcher provisional raw = .ok evidence)
+    (gated : Elixir.ReductionBounds.ConditionalWait.Result.«certify/2» provisional evidence =
+      .ok result) :
+    analyzeCertified dispatcher site raw = .ok (ok result) := by
+  unfold analyzeCertified «analyze_with_evidence/6»
+  unfold analyze at computed
+  rw [computed]
+  simp only [ok, OptionsProof.ok, tagged, pair, atom, bind, Except.bind]
+  unfold classifyEvidence at classified
+  rw [classified]
+  change (do
+    let value ← Elixir.ReductionBounds.ConditionalWait.Result.«certify/2» provisional evidence
+    pure (ok value)) = .ok (ok result)
+  rw [gated] <;> rfl
+
+theorem invalidCertifiedOptions (dispatcher : Dispatcher) (site raw : Term)
+    (invalid : analyze dispatcher site raw = .ok OptionsProof.invalid) :
+    analyzeCertified dispatcher site raw = .ok OptionsProof.invalid := by
+  unfold analyzeCertified «analyze_with_evidence/6»
+  unfold analyze at invalid
+  rw [invalid] <;> rfl
+
+/-- This report is the same provisional aggregation certified under the
+independently selected evidence, not merely a successful service match. -/
+theorem certifiedPublicReport (dispatcher : Dispatcher) {caller name server : String}
+    (siteModule : caller ≠ "nil") (siteFunction : name ≠ "nil")
+    (options : AcceptedOptions raw values beams (.list [encode call.replyTo, .integer input]))
+    (source : AcceptedSource dispatcher deployment beams caller name server encode call input)
+    (first : Entry) (rest : List Entry) (interval : Interval)
+    (lookup : fields (.map values) ["entry_states", "interval", "timing"] =
+      [AdapterProof.rawEntries encode (first :: rest), encodeInterval interval, timing])
+    (time : Elixir.ReductionBounds.ConditionalWait.Adapter.«timing/2»
+      (AdapterProof.rawEntries encode (first :: rest))
+      (AdapterProof.optionsTerm timing interval (AdapterProof.rawEntries encode (first :: rest))) =
+        .ok timingReport)
+    (checked : Bool) (sha id : Term)
+    (classified : classifyEvidence dispatcher
+      (encodeReport encode call interval (siteTerm caller name) (atom server) (.integer input)
+        (.list (AdapterProof.rows encode call (AdapterProof.kept encode (first :: rest))))
+        (.list (AdapterProof.dependencies encode call (first :: rest)))
+        (AdapterProof.assumptionsTerm (AdapterProof.rawEntries encode (first :: rest))) timingReport)
+      raw = .ok (eligibleEvidence checked (atom server) sha id)) :
+    let entries := AdapterProof.rawEntries encode (first :: rest)
+    let evidence := eligibleEvidence checked (atom server) sha id
+    let result := encodeReport encode call interval (siteTerm caller name) (atom server) (.integer input)
+      (.list (AdapterProof.rows encode call (AdapterProof.kept encode (first :: rest))))
+      (.list (AdapterProof.dependencies encode call (first :: rest)))
+      (evidenceAssumptions (AdapterProof.assumptionsValues entries) evidence) timingReport
+    analyzeCertified dispatcher (siteTerm caller name) raw = .ok (ok result) ∧
+      fields result ["assumptions", "covered_interval", "dependencies", "status",
+        "uncovered_phases", "diagnostics", "timing"] =
+        [evidenceAssumptions (AdapterProof.assumptionsValues entries) evidence,
+          pair (tagged "entered" (encode call.replyTo)) (encodeWait encode (.matchingReply call.replyTo)),
+          .list (AdapterProof.dependencies encode call (first :: rest)),
+          (scopeFields interval).1, (scopeFields interval).2.1, (scopeFields interval).2.2,
+          timingReport] := by
+  dsimp only
+  constructor
+  · exact certifiedExact dispatcher _ _ _ _ _
+      (publicReport dispatcher siteModule siteFunction options source first rest interval lookup time)
+      classified (certifyReportExact encode call interval _ _ _ _ _ _ sha id _ checked)
+  · cases interval <;> rfl
+
+/-- The gate preserves every applicable dependency, including waits pending
+in finite prefixes, whenever the independent classification licenses coverage. -/
+theorem certifiedDependency (encode : ReplyEncoding)
+    (canonical : ∀ id, Term.Canonical (encode id)) (injective : Function.Injective encode)
+    (execution : Execution call entry) (first : Entry) (rest : List Entry)
+    (covered : entry ∈ first :: rest)
+    (required : wait ∈ observedWaits call.replyTo execution.fifoEvents ++
+      remainingWaits call.replyTo execution.finish)
+    (interval : Interval) (site server input timing sha id : Term) (checked : Bool) :
+    let entries := AdapterProof.rawEntries encode (first :: rest)
+    let evidence := eligibleEvidence checked server sha id
+    let provisional := encodeReport encode call interval site server input
+      (.list (AdapterProof.rows encode call (AdapterProof.kept encode (first :: rest))))
+      (.list (AdapterProof.dependencies encode call (first :: rest)))
+      (AdapterProof.assumptionsTerm entries) timing
+    ∃ (result : Term) (dependency : Dependency) (value : Term),
+      Elixir.ReductionBounds.ConditionalWait.Result.«certify/2» provisional evidence = .ok result ∧
+      dependency.condition.Holds entry ∧ dependency.wait = wait ∧
+      AdapterProof.Same (encodeDependency encode dependency) value ∧
+      fields result ["dependencies"] = [.list (AdapterProof.dependencies encode call (first :: rest))] ∧
+      value ∈ AdapterProof.dependencies encode call (first :: rest) := by
+  dsimp only
+  obtain ⟨dependency, applies, sameWait, value, listed, equal⟩ :=
+    AdapterProof.necessaryDependency encode canonical injective execution covered required
+  refine ⟨_, dependency, value, certifyReportExact encode call interval _ _ _ _ _ _ sha id _ checked,
+    applies, sameWait, equal, ?_, listed⟩
+  cases interval <;> rfl
+
+/-- Earlier rejections retain their original reason and lack of coverage,
+including missing entry states with already determined service evidence. -/
+theorem certifiedRejection (dispatcher : Dispatcher) (site raw : Term) (interval : Interval)
+    (server request reply reason timing evidence : Term) (values : List (Term × Term))
+    (computed : analyze dispatcher site raw =
+      .ok (ok (encodeRejection interval site server request reply reason (.map values) timing)))
+    (classified : classifyEvidence dispatcher
+      (encodeRejection interval site server request reply reason (.map values) timing) raw = .ok evidence) :
+    analyzeCertified dispatcher site raw = .ok (ok (encodeRejection interval site server request reply reason
+      (evidenceAssumptions values evidence) timing)) :=
+  certifiedExact dispatcher _ _ _ _ _ computed classified
+    (certifyRejectionExact interval site server request reply reason timing evidence values)
+
+/-- A source match alone cannot return covered waits or a timing bound. -/
+theorem certifiedMissingCorrespondence (dispatcher : Dispatcher) (site raw : Term)
+    (encode : ReplyEncoding) (call : Call) (interval : Interval)
+    (server input cases deps sha fifo pre fifoBound requested : Term)
+    (values : List (Term × Term))
+    (computed : analyze dispatcher site raw = .ok (ok (encodeReport encode call interval site server input
+      cases deps (.map values) (timingRecord fifo pre fifoBound requested))))
+    (classified : classifyEvidence dispatcher (encodeReport encode call interval site server input cases deps
+      (.map values) (timingRecord fifo pre fifoBound requested)) raw = .ok (missingEvidence server sha)) :
+    analyzeCertified dispatcher site raw = .ok (ok (encodeRejection interval site server
+      (requestTerm encode call input)
+      (.map [key "destination" (atom "original_from"), key "kind" (atom "deferred")])
+      (atom "service_correspondence_not_established") (evidenceAssumptions values (missingEvidence server sha))
+      (timingRecord fifo pre (atom "nil") (atom "nil")))) :=
+  certifiedExact dispatcher _ _ _ _ _ computed classified
+    (certifyMissingExact encode call interval site server input cases deps sha fifo pre fifoBound requested values)
+
 
 end ReductionBounds.ConditionalWait.PublicProof

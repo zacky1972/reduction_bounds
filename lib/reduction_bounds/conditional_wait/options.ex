@@ -22,6 +22,7 @@ defmodule ReductionBounds.ConditionalWait.Options do
   @type normalized :: %{
           beam_binaries: [binary()],
           arguments: nonempty_list(ConditionalWait.request_id()),
+          service_correspondence: :assume_one_slot_fifo_v1 | nil,
           entry_states: [ConditionalWait.entry()],
           interval: ConditionalWait.interval(),
           timing: timing()
@@ -32,17 +33,31 @@ defmodule ReductionBounds.ConditionalWait.Options do
     arguments: nil,
     entry_states: [],
     interval: :queue_entry_to_reply,
-    timing: []
+    timing: [],
+    service_correspondence: nil
   }
   @timing_defaults %{fifo: nil, pre_queue: nil}
 
   @spec normalize(term()) :: {:ok, normalized()} | {:error, :invalid_options}
   def normalize(options) do
     case collect(options, @defaults, %{}) do
-      {:ok, values} -> validate(values)
+      {:ok, values} -> validate_service(values, options)
       :error -> {:error, :invalid_options}
     end
   end
+
+  defp validate_service(values, options) do
+    if service_option?(options), do: validate(values), else: {:error, :invalid_options}
+  end
+
+  # collect/3 has already checked the proper keyword list and unique keys.
+  # Absence is different from explicitly supplying nil or an evidence label.
+  defp service_option?([]), do: true
+
+  defp service_option?([{:service_correspondence, value} | _rest]),
+    do: value === :assume_one_slot_fifo_v1
+
+  defp service_option?([_other | rest]), do: service_option?(rest)
 
   defp validate(
          %{

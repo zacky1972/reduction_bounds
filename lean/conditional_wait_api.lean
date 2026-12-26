@@ -195,6 +195,55 @@ theorem rejectionHasNoCoverage (interval : Interval) (site server request reply 
       ["status", "covered_interval", "dependencies"] = [atom "incomplete", atom "nil", .nil] := by
   cases interval <;> rfl
 
+/-- The report gate preserves independently supplied evidence; only the
+checked and explicitly assumed classifications permit FIFO coverage. -/
+def correspondence (status contract service sha id : Term) : Term :=
+  .map [key "status" status, key "contract" contract, key "service" service,
+    key "beam_sha256" sha, key "evidence_id" id]
+
+def eligibleEvidence (checked : Bool) (service sha id : Term) : Term :=
+  correspondence (atom (if checked then "checked" else "assumed"))
+    (atom "one_slot_fifo_v1") service sha (if checked then id else atom "nil")
+
+def missingEvidence (service sha : Term) : Term :=
+  correspondence (atom "not_established") (atom "nil") service sha (atom "nil")
+
+def evidenceAssumptions (values : List (Term × Term)) (evidence : Term) : Term :=
+  .map (Term.mapPut (atom "service_correspondence") evidence values)
+
+theorem certifyReportExact (encode : ReplyEncoding) (call : Call) (interval : Interval)
+    (site server input cases deps timing sha id : Term) (values : List (Term × Term))
+    (checked : Bool) :
+    let evidence := eligibleEvidence checked server sha id
+    «certify/2» (encodeReport encode call interval site server input cases deps (.map values) timing)
+      evidence = .ok (encodeReport encode call interval site server input cases deps
+        (evidenceAssumptions values evidence) timing) := by
+  cases interval <;> cases checked <;> rfl
+
+theorem certifyRejectionExact (interval : Interval) (site server request reply reason timing evidence : Term)
+    (values : List (Term × Term)) :
+    «certify/2» (encodeRejection interval site server request reply reason (.map values) timing)
+      evidence = .ok (encodeRejection interval site server request reply reason
+        (evidenceAssumptions values evidence) timing) := by
+  cases interval <;> rfl
+
+def timingRecord (fifo pre fifoBound requested : Term) : Term :=
+  .map [key "unit" (atom "microsecond"), key "fifo_assumptions" fifo,
+    key "pre_queue_allowance" pre, key "fifo_upper_bound" fifoBound,
+    key "requested_upper_bound" requested]
+
+theorem certifyMissingExact (encode : ReplyEncoding) (call : Call) (interval : Interval)
+    (site server input cases deps sha fifo pre fifoBound requested : Term)
+    (values : List (Term × Term)) :
+    let evidence := missingEvidence server sha
+    «certify/2» (encodeReport encode call interval site server input cases deps (.map values)
+      (timingRecord fifo pre fifoBound requested)) evidence =
+      .ok (encodeRejection interval site server (requestTerm encode call input)
+        (.map [key "destination" (atom "original_from"), key "kind" (atom "deferred")])
+        (atom "service_correspondence_not_established") (evidenceAssumptions values evidence)
+        (timingRecord fifo pre (atom "nil") (atom "nil"))) := by
+  cases interval <;> rfl
+
 def assumed (amount : Nat) : Term := tagged "assumed_upper_bound" (.integer amount)
 
 theorem fifoBoundPreserved (bound allowance : Term) :

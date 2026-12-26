@@ -6,7 +6,7 @@ defmodule ReductionBounds.ConditionalWait.Adapter do
   @typep identity :: {module() | nil, tuple() | nil, map() | nil}
 
   @spec report(Source.call(), Options.report_options()) ::
-          ReductionBounds.conditional_wait_result()
+          map()
   def report(%{call_site: site, server: server, request: request}, %{entry_states: []} = options) do
     identity = {server, request, %{kind: :deferred, destination: :original_from}}
     reject(site, identity, :missing_entry_states, options)
@@ -31,7 +31,7 @@ defmodule ReductionBounds.ConditionalWait.Adapter do
   end
 
   @spec reject(mfa(), identity(), Source.reason(), Options.report_options()) ::
-          ReductionBounds.conditional_wait_result()
+          map()
   def reject(site, identity, reason, %{interval: interval} = options) do
     Result.reject(site, identity, interval, reason, assumptions(options), timing([], options))
   end
