@@ -26,7 +26,7 @@ defmodule ReductionBounds.MixProject do
   def application do
     [
       mod: {ReductionBounds.Application, []},
-      extra_applications: [:logger]
+      extra_applications: [:logger, :crypto]
     ]
   end
 

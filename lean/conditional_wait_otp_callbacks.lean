@@ -199,6 +199,33 @@ theorem entryRefinement {encodeId : Nat → Term} (contract : QueueContract enco
   exact ⟨next, projected, enter dispatch observer _ queue mode _ _ _ _ next _
     view pushed (holderProjection encodeId snapshot.slot), projectEntry snapshot item call identity valid⟩
 
+/-- The proof-only observation rewrite is restricted to the proper list of
+whole requests in queueView and the translated ID projection. This premise
+is not a theorem about arbitrary Enumerable implementations or dispatchers. -/
+def ObservationContract (encodeId : Nat → Term) (dispatch : Dispatcher) : Prop :=
+  ∀ pending : List Request,
+    Erlang.lists.«map/2» dispatch idMapper (.list (pending.map (requestTerm encodeId))) =
+      .ok (.list (pending.map (fun item => encodeId item.id)))
+
+theorem observedEntryRefinement {encodeId : Nat → Term} (contract : QueueContract encodeId)
+    (dispatch : Dispatcher) (observation : ObservationContract encodeId dispatch)
+    (observer queue mode : Term) (snapshot : Snapshot) (item : Request) (call : Call)
+    (view : queueView encodeId queue snapshot.queue) (identity : item.replyTo = call.replyTo)
+    (valid : Admissible call snapshot.entry) :
+    ∃ next,
+      queueView encodeId next (snapshot.queue ++ [item]) ∧
+      «enter/2» dispatch (state observer (slotTerm encodeId snapshot.slot) queue mode) (requestTerm encodeId item) =
+        (do
+          let ids ← Lynx.Result.ofExcept (.ok (.list (snapshot.queue.map (fun queued => encodeId queued.id))))
+          let _ ← notify dispatch observer (tuple [atom "entered", encodeId item.id,
+            .map [(atom "holder", holderTerm encodeId snapshot.slot), (atom "queued", ids)]])
+          «grant_next/1» dispatch (state observer (slotTerm encodeId snapshot.slot) next mode)) ∧
+      (atEntry snapshot item).project call.replyTo = entryPhase call snapshot.entry := by
+  obtain ⟨next, pushed, equation, projected⟩ :=
+    entryRefinement contract dispatch observer queue mode snapshot item call view identity valid
+  rw [observation snapshot.queue] at equation
+  exact ⟨next, pushed, equation, projected⟩
+
 theorem grantRefinement {encodeId : Nat → Term} (contract : QueueContract encodeId) (dispatch : Dispatcher)
     (observer queue mode : Term) (item : Request) (pending : List Request)
     (view : queueView encodeId queue (item :: pending)) (target : ReplyTo) (multiplier : Int) :

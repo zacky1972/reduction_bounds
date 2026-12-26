@@ -1,10 +1,13 @@
 defmodule ReductionBounds.ConditionalWaitOTPProofTest do
   use ExUnit.Case, async: true
 
-  alias ReductionBounds.ConditionalWait.Source
-  alias ReductionBounds.Fixtures.OneSlotFIFO.Service
+  alias ReductionBounds.ConditionalWait.{ServiceEvidence, Source}
+  alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
   alias ReductionBounds.{TestFixtures, Translation, Verification}
 
+  @root Path.expand("../..", __DIR__)
+  @site {Caller, :check, 2}
+  @arguments [:target, 7]
   @moduletag :lean
   @moduletag timeout: 300_000
   @fixture Path.expand("../fixtures/one_slot_fifo.ex", __DIR__)
@@ -17,8 +20,9 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
 
     assert {:ok, modules} = Source.read_modules(beams)
 
-    assert :ok =
-             Source.resolve_reply(modules, %{server: Service, request: {:check, :target, 7}})
+    assert {:ok, call} = Source.resolve_call(modules, @site, @arguments)
+    assert call == %{call_site: @site, server: Service, request: {:check, :target, 7}}
+    assert :ok = Source.resolve_reply(modules, call)
 
     binary = Map.fetch!(modules, Service)
 
@@ -31,16 +35,205 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
     <<"import Std\n", statements::binary>> = model.source
     model = %{model | source: statements, span: {2, 1}}
 
-    translation =
-      Translation.new(
-        postludes: [model, Translation.from_file!(@runtime), Translation.from_file!(@callbacks)]
-      )
-      |> Translation.add({@fixture, specialize_observation_map(core)})
-      |> Translation.translate(Service, handle_call: 3)
+    rewritten_core = specialize_observation_map(core)
+    configuration = configuration()
 
-    reports = Verification.verify!(translation, cache: false)
-    assert Enum.all?(reports, &(&1.status == :ok)), inspect(reports, limit: :infinity)
+    files =
+      Translation.new(
+        postludes: [
+          model,
+          Translation.from_file!(@runtime),
+          Translation.from_file!(@callbacks)
+        ]
+      )
+      |> Translation.add({@fixture, rewritten_core})
+      |> Translation.translate(Service, handle_call: 3)
+      |> Verification.assemble(cache: false)
+
+    assert Enum.any?(files, &(&1["module"] == "Erlang.postlude"))
+    reports = Verification.verify!(files, cache: false)
+
+    assert Enum.all?(reports, &(&1.status == :ok and &1.cached == false)),
+           inspect(reports, limit: :infinity)
+
     assert Enum.any?(reports, &match?(%{module: "Erlang.postlude", status: :ok}, &1))
+
+    record = evidence_record(binary, core, rewritten_core, files, reports, configuration)
+    assert_applicability(record, modules)
+    persist_evidence(record)
+  end
+
+  defp evidence_record(binary, core, rewritten_core, files, reports, configuration) do
+    assert {:ok, {Service, [compile_info: compile_info]}} =
+             :beam_lib.chunks(binary, [:compile_info])
+
+    compiler_inputs = TestFixtures.one_slot_fifo_compiler_inputs()
+    assert compiler_inputs.source_sha256 == ServiceEvidence.digest(File.read!(@fixture))
+
+    record = %{
+      contract: :one_slot_fifo_v1,
+      service: Service,
+      beam: binary,
+      beam_sha256: ServiceEvidence.digest(binary),
+      configuration: configuration,
+      compiler: Map.put(compiler_inputs, :beam_compile_info, compile_info),
+      source: %{
+        revision: command!("git", ["rev-parse", "HEAD"], @root),
+        changes: command!("git", ["status", "--porcelain"], @root),
+        inputs: source_inputs()
+      },
+      verification: %{
+        status: :ok,
+        axiom_audit: :ok,
+        cache: false,
+        cutoffs: [],
+        target: {Service, :handle_call, 3},
+        helpers: [enter: 2, grant_next: 1, holder: 1, observe: 2],
+        proof_inputs_sha256: term_digest(files),
+        theorems: %{
+          callbacks: [
+            :admission,
+            :openAdmission,
+            :observedEntryRefinement,
+            :grantRefinement,
+            :emptyGrant,
+            :busyGrant,
+            :runningGrant,
+            :releaseRefinement,
+            :completionRefinement,
+            :sendsOriginalTag,
+            :receivesMatchingReply,
+            :acceptedMessageRefines,
+            :singletonObservation
+          ],
+          runtime: [:referenceServiceTrace, :referenceServiceReturn]
+        },
+        reports: Enum.map(reports, &Map.take(&1, [:module, :status, :theorems]))
+      },
+      observation_rewrite: %{
+        function: {:enter, 2},
+        original: {Enum, :map, 2},
+        replacement: {:lists, :map, 2},
+        argument_order: [2, 1],
+        original_core_sha256: term_digest(core),
+        rewritten_core_sha256: term_digest(rewritten_core),
+        scope: :proper_request_list_and_id_projection,
+        premise: "ReductionBounds.ConditionalWait.OTP.Callbacks.ObservationContract"
+      },
+      premises: :one_slot_fifo_v1,
+      reply_encoding: :local_infinite_timeout_original_caller_and_reference
+    }
+
+    Map.put(record, :evidence_id, ServiceEvidence.identifier(record))
+  end
+
+  defp source_inputs do
+    paths = [
+      @fixture,
+      @model,
+      @runtime,
+      @callbacks,
+      __ENV__.file,
+      Path.join(@root, "test/test_helper.exs"),
+      Path.join(@root, "lib/reduction_bounds/conditional_wait/source.ex"),
+      Path.join(@root, "lib/reduction_bounds/conditional_wait/fifo.ex"),
+      Path.join(@root, "lib/reduction_bounds/conditional_wait/beam_decoder.ex"),
+      Path.join(@root, "lib/reduction_bounds/conditional_wait/service_evidence.ex"),
+      Path.join(@root, "lib/reduction_bounds/proof_modules.ex"),
+      Path.join(@root, "lib/reduction_bounds/runner.ex"),
+      Path.join(@root, "lib/reduction_bounds/translation.ex"),
+      Path.join(@root, "lib/reduction_bounds/verification.ex"),
+      Path.join(@root, "mix.lock"),
+      Path.join(@root, "lean-toolchain")
+    ]
+
+    Map.new(paths, fn path ->
+      {Path.relative_to(path, @root), ServiceEvidence.digest(File.read!(path))}
+    end)
+  end
+
+  defp configuration do
+    project = Verification.project_dir()
+    otp = System.otp_release()
+    otp_version = Path.join([List.to_string(:code.root_dir()), "releases", otp, "OTP_VERSION"])
+
+    # A revision only identifies Lynx's tracked implementation when it is clean.
+    assert "" == command!("git", ["status", "--porcelain", "--untracked-files=no"], project)
+
+    %{
+      elixir: System.version(),
+      otp: otp,
+      otp_version: otp_version |> File.read!() |> String.trim(),
+      erts: List.to_string(:erlang.system_info(:version)),
+      lean: command!("lean", ["--version"], project),
+      lake: command!("lake", ["--version"], project),
+      lynx: command!("git", ["rev-parse", "HEAD"], project)
+    }
+  end
+
+  defp command!(program, arguments, directory) do
+    assert {output, 0} = System.cmd(program, arguments, cd: directory, stderr_to_stdout: true)
+    String.trim(output)
+  end
+
+  defp term_digest(term),
+    do: term |> :erlang.term_to_binary([:deterministic]) |> ServiceEvidence.digest()
+
+  defp assert_applicability(record, modules) do
+    config = record.configuration
+
+    lookup = fn records, supplied, site, args, scope ->
+      ServiceEvidence.lookup(records, supplied, site, args, scope)
+    end
+
+    assert {:ok, ^record} = lookup.([record], modules, @site, @arguments, config)
+    assert :not_established = lookup.([], modules, @site, @arguments, config)
+    assert :not_established = lookup.([record], modules, @site, [:target, 0], config)
+
+    assert :not_established =
+             lookup.([record], modules, {Caller, :missing, 2}, @arguments, config)
+
+    assert :not_established =
+             lookup.([record], modules, @site, @arguments, %{config | otp: "different"})
+
+    assert :not_established =
+             lookup.([%{record | evidence_id: "invalid"}], modules, @site, @arguments, config)
+
+    assert :not_established =
+             lookup.([record], Map.delete(modules, Service), @site, @arguments, config)
+
+    other_contract = %{record | contract: :other_contract}
+    other_contract = %{other_contract | evidence_id: ServiceEvidence.identifier(other_contract)}
+
+    assert :not_established =
+             lookup.([other_contract], modules, @site, @arguments, config)
+
+    # A valid different BEAM with the same module and matching definitions
+    # must not inherit the checked record.
+    assert {:ok, Service, chunks} = :beam_lib.all_chunks(record.beam)
+    assert {:ok, changed} = :beam_lib.build_module(chunks ++ [{~c"Xtra", "different"}])
+    assert changed != record.beam
+
+    assert {:ok, changed_modules} = Source.read_modules([Map.fetch!(modules, Caller), changed])
+
+    assert {:ok, call} = Source.resolve_call(changed_modules, @site, @arguments)
+    assert :ok = Source.resolve_reply(changed_modules, call)
+    assert :not_established = lookup.([record], changed_modules, @site, @arguments, config)
+
+    assert {:ok, compressed_modules} =
+             Source.read_modules([Map.fetch!(modules, Caller), :zlib.gzip(record.beam)])
+
+    assert :ok = Source.resolve_reply(compressed_modules, call)
+    assert :not_established = lookup.([record], compressed_modules, @site, @arguments, config)
+  end
+
+  defp persist_evidence(record) do
+    directory = Path.join(Mix.Project.build_path(), "service_evidence")
+    File.mkdir_p!(directory)
+    path = Path.join(directory, record.evidence_id <> ".etf")
+    temporary = path <> "." <> Integer.to_string(System.unique_integer([:positive]))
+    File.write!(temporary, :erlang.term_to_binary(record, [:deterministic]))
+    File.rename!(temporary, path)
   end
 
   # Only the observation of queued IDs uses Enum. Its input is the proper list

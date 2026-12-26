@@ -318,6 +318,82 @@ deployed code, and applicability of the runtime premises remain separate
 facts. Even a matched checked record is not unconditional certification
 of a deployed invocation.
 
+### Reference implementation check (#41)
+
+From the repository root, run:
+
+```sh
+mix test.lean test/reduction_bounds/conditional_wait_otp_proof_test.exs
+```
+
+The test resolves the fixture caller with the production decoder and matcher,
+then obtains Core from the **same** original service BEAM. It translates
+`handle_call/3` and its reachable helpers without cutoffs or the persistent
+cache, uses the runner's ReductionBounds axiom audit (including the
+postlude) and requires successful uncached reports before exporting evidence.
+
+The original #35 equations for admission and opening the held gate, release,
+grant, completion, original tag send and matching receipt remain the basis
+of the check. The additional lemmas are:
+
+- `OTP.Callbacks.observedEntryRefinement`: with `QueueContract` and
+  `ObservationContract`, entry projects the pre-append queue to its ordered
+  IDs, appends the **whole** request (including its original reply identity),
+  and enters the model at the accepted FIFO snapshot.
+- `OTP.referenceServiceTrace`: for the reference multiplier 2, every valid
+  finite post-entry trace preserves the ordered observed and remaining waits
+  and carries the original request or its reply.
+- `OTP.referenceServiceReturn`: a returned trace ends in matching receipt,
+  and its reply is the reference result addressed to the original caller
+  and tag, not the completion controller.
+
+No progress assumption turns a finite pending trace into a return. The
+interval starts at FIFO entry as in #28, not at the earlier call send or
+server dispatch. These lemmas compose existing callback equations and
+abstract transitions under the independent contracts; they are not a
+general operational semantics for arbitrary BEAM code.
+
+The production matcher checks the precise source shape of the observation
+(`Enum.map(:queue.to_list(state.queue), &elem(&1, 0))`). The Core rewrite
+changes just one call within `enter/2`, preserving both argument expressions.
+The original and rewritten Core inputs are fingerprinted and the existing
+`singletonObservation` checks the translated closure on a singleton.
+For arbitrary finite queues, the independent observation premise requires
+that the actual `Enum.map/2` on the proper request list and the specialized
+`:lists.map/2` with that closure both succeed with exactly the ordered IDs;
+the dispatcher must support that projection. `ObservationContract` makes
+the specialized side of this premise explicit in the checked entry equation.
+No general Enum equivalence, arbitrary dispatcher behavior, or fixed
+maximum queue length is established by the singleton check. The observation
+send must also succeed without changing service state or reply selection,
+as required by the independent runtime contract.
+
+After verification and its applicability regressions succeed, the test
+writes a record to `_build/test/service_evidence/<evidence_id>.etf` (relative
+to the configured Mix build path). The record retains the original BEAM
+bytes, SHA-256, compiler options and compile information, source revision
+and working-tree status, source fingerprints, exact toolchain versions and
+clean tracked Lynx revision, proof inputs fingerprint, theorem identifiers,
+reports, audit result and the observation rewrite scope. The ID covers the
+record contents. A dirty ReductionBounds tree is identified by its base
+revision, status and input fingerprints, not represented as an unchanged
+commit. The original service BEAM is not modified.
+
+`ServiceEvidence.lookup/5` accepts only a separately provisioned trusted
+record collection and a selected checked configuration. It re-resolves the
+caller site and arguments, rechecks the service matcher, and requires exact
+service module, BEAM bytes, contract and configuration equality as well as
+record integrity. Missing or mismatched evidence yields
+`:not_established`. The tests include a different valid BEAM with identical
+decoded definitions and module name. There is no implicit search of a
+writable build directory, or acceptance of evidence flags from normal API
+options. A record digest provides integrity, not authentication; only
+records retained from successful, trusted verification builds may be
+provisioned. The normal analyzer does not run Lean or read these files.
+The report classification and trusted record provisioning interface are
+reserved for #42. Runtime agreement with the selected configuration and
+all independent premises below are still required.
+
 ### Independent service and deployment contracts
 
 The following is the meaning of `:one_slot_fifo_v1`. It is required of

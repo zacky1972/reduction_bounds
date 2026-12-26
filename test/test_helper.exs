@@ -5,7 +5,15 @@ defmodule ReductionBounds.TestFixtures do
   [{module, beam}] = Code.compile_file(Path.expand("fixtures/bounded_counter.ex", __DIR__))
   @bounded_counter {module, beam}
 
-  @fifo_modules Code.compile_file(Path.expand("fixtures/one_slot_fifo.ex", __DIR__))
+  @fifo_source Path.expand("fixtures/one_slot_fifo.ex", __DIR__)
+  @fifo_compiler_options Code.compiler_options()
+  @fifo_source_sha ReductionBounds.ConditionalWait.ServiceEvidence.digest(
+                     File.read!(@fifo_source)
+                   )
+  @fifo_modules Code.compile_file(@fifo_source)
+  def one_slot_fifo_compiler_inputs(),
+    do: %{options: @fifo_compiler_options, source_sha256: @fifo_source_sha}
+
   def one_slot_fifo_beams(), do: Enum.map(@fifo_modules, &elem(&1, 1))
 
   @rpc_modules Code.compile_file(Path.expand("fixtures/rpc_client.ex", __DIR__))

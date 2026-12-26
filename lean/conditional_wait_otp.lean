@@ -361,5 +361,31 @@ theorem originalReplyOnReturn
     reply = deferredReply multiplier original :=
   tracePreservesOriginal trace (tracksAtEntry snapshot original fresh)
 
+/-- The reference multiplier does not change the post-entry wait order.
+For every finite valid trace, retain both its unfinished waits and the
+whole original request. No progress or delivery deadline is assumed. -/
+theorem referenceServiceTrace
+    (trace : Trace call.replyTo 2 (atEntry snapshot request) actions after)
+    (identity : request.replyTo = call.replyTo) (admissible : Admissible call snapshot.entry)
+    (fresh : request.replyTo ∉ snapshot.entry.predecessors) :
+    (observedWaits call.replyTo (actions.map Action.event) ++
+      remainingWaits call.replyTo (after.project call.replyTo) =
+        (dependenciesFor call snapshot.entry).map Dependency.wait) ∧
+    carries request 2 after := by
+  refine ⟨traceWaitOrder trace identity admissible, ?_⟩
+  rw [← identity] at trace
+  exact traceCarriesOriginal trace fresh
+
+/-- Returning requires matching receipt and retains the original payload. -/
+theorem referenceServiceReturn
+    (trace : Trace call.replyTo 2 (atEntry snapshot request) actions (.returned reply))
+    (identity : request.replyTo = call.replyTo) (admissible : Admissible call snapshot.entry)
+    (fresh : request.replyTo ∉ snapshot.entry.predecessors) :
+    (actions.map Action.event).getLast? = some (.receivedReply call.replyTo) ∧
+    reply = deferredReply 2 request := by
+  refine ⟨returnedTraceEndsWithMatchingReply trace identity admissible, ?_⟩
+  rw [← identity] at trace
+  exact originalReplyOnReturn trace fresh
+
 
 end ReductionBounds.ConditionalWait.OTP
