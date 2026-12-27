@@ -3,7 +3,7 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
 
   alias ReductionBounds.ConditionalWait.{ServiceEvidence, Source}
   alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
-  alias ReductionBounds.{TestFixtures, Translation, Verification}
+  alias ReductionBounds.{ConditionalWaitVariants, TestFixtures, Translation, Verification}
 
   @root Path.expand("../..", __DIR__)
   @site {Caller, :check, 2}
@@ -61,7 +61,9 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
     record = evidence_record(binary, core, rewritten_core, files, reports, configuration)
     assert_applicability(record, modules)
     assert_public_evidence(record, beams)
+    rows = assert_variant_evidence(record, beams)
     persist_evidence(record)
+    persist_variant_results(record, rows)
   end
 
   defp evidence_record(binary, core, rewritten_core, files, reports, configuration) do
@@ -136,6 +138,8 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
       @callbacks,
       __ENV__.file,
       Path.join(@root, "test/test_helper.exs"),
+      Path.join(@root, "test/support/conditional_wait_variants.ex"),
+      Path.join(@root, "test/reduction_bounds/conditional_wait_test.exs"),
       Path.join(@root, "lib/reduction_bounds/conditional_wait/source.ex"),
       Path.join(@root, "lib/reduction_bounds/conditional_wait/fifo.ex"),
       Path.join(@root, "lib/reduction_bounds/conditional_wait/beam_decoder.ex"),
@@ -285,12 +289,65 @@ defmodule ReductionBounds.ConditionalWaitOTPProofTest do
       assert mismatch.diagnostics == [:service_correspondence_not_established]
       assert mismatch.covered_interval == nil
       assert mismatch.assumptions.service_correspondence.status == :not_established
+
+      for invalid_trusted <- [
+            %{records: [], configuration: record.configuration},
+            %{records: [record], configuration: %{record.configuration | otp: "different"}},
+            %{records: [%{record | evidence_id: "invalid"}], configuration: record.configuration}
+          ] do
+        Application.put_env(:reduction_bounds, key, invalid_trusted)
+
+        for interval <- [:queue_entry_to_reply, :call_send_to_reply] do
+          opts = ConditionalWaitVariants.options(beams, interval)
+          assert {:ok, rejected} = ReductionBounds.analyze_conditional_wait(@site, opts)
+
+          ConditionalWaitVariants.assert_no_coverage(
+            rejected,
+            interval,
+            :service_correspondence_not_established
+          )
+
+          assert rejected.assumptions.service_correspondence.status == :not_established
+
+          opts = Keyword.put(opts, :service_correspondence, :assume_one_slot_fifo_v1)
+          assert {:ok, conditional} = ReductionBounds.analyze_conditional_wait(@site, opts)
+          ConditionalWaitVariants.assert_coverage(conditional, interval)
+          assert conditional.assumptions.service_correspondence.status == :assumed
+          assert conditional.assumptions.service_correspondence.evidence_id == nil
+        end
+      end
     after
       case previous do
         {:ok, value} -> Application.put_env(:reduction_bounds, key, value)
         :error -> Application.delete_env(:reduction_bounds, key)
       end
     end
+  end
+
+  defp assert_variant_evidence(record, beams) do
+    trusted = %{records: [record], configuration: record.configuration}
+
+    ConditionalWaitVariants.with_trusted(trusted, fn ->
+      rows =
+        ConditionalWaitVariants.assert_variants(beams, __MODULE__.IndependentRename, :checked)
+
+      assert length(rows) == 12
+      rows
+    end)
+  end
+
+  defp persist_variant_results(record, rows) do
+    directory = Path.join(Mix.Project.build_path(), "service_evidence")
+    path = Path.join(directory, record.evidence_id <> ".variants.etf")
+
+    results = %{
+      reference_evidence_id: record.evidence_id,
+      configuration: record.configuration,
+      source: record.source,
+      variants: rows
+    }
+
+    File.write!(path, :erlang.term_to_binary(results, [:deterministic]))
   end
 
   defp persist_evidence(record) do

@@ -57,3 +57,4 @@ if System.get_env("REDUCTION_BOUNDS_BENCH_EVENTS") do
 end
 
 Code.require_file("support/rpc_cost_support.ex", __DIR__)
+Code.require_file("support/conditional_wait_variants.ex", __DIR__)

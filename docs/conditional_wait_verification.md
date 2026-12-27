@@ -580,36 +580,103 @@ classification; it does not prove provenance of application configuration
 or universal service refinement. The final deployment composition remains
 the work of #37.
 
-### Service variant and evidence matrix for #41 and #43
+### Service variant and evidence matrix (#43)
 
-The matrix distinguishes the existing evidence at `213c27a` from the
-required policy once #41/#42 are implemented. No new variant is claimed
-to have been checked by this specification.
+The reference service is the only implementation for which this project
+produces checked callback correspondence evidence. The tests compile the
+variants independently from the #23 fixture. Except for the module-name
+case, each variant keeps the same service module name and the exact
+original caller BEAM; only the selected service source is changed.
+The fixture's original code is restored after each compilation. The
+ordinary regression runs without a trusted record; the compiled-service
+Lean regression repeats the same classification checks with the actual
+successful #41 reference record provisioned. The table describes the
+assertions, not a claim that a new verification run has already passed.
 
-| Variant | Current evidence | Required service classification |
-| --- | --- | --- |
-| Exact #23 reference service | #35 checked callback equations for its compiled artifact; ordinary FIFO and reply regressions | Checked only for an applicable trusted record tied to the inspected bytes; otherwise assumed with explicit contract or not established. |
-| Renamed static service/module | Accepted in the combined rename/variable/multiplier regression; #34 checks caller target resolution | Assumed with explicit contract or not established unless a separate applicable checked record exists. |
-| Renamed variables only | Accepted by normalization; no independent service refinement check | Same policy; lexical changes alone do not establish artifact equivalence. |
-| Changed observation tag only | Matcher accepts atom tags; no general callback refinement proof for changed tag | Same policy; preserve the absence of interference from observation. |
-| Changed integer multiplier only | Standard matcher accepts integer multiplier; #35 trace model parameterized but callback equation uses 2 | Same policy; do not infer payload/refinement proof or timing from the model parameter. |
-| Changed participating helper or non-FIFO queue operation | Matcher checks participating shapes; queue-change rejection regression | Unsupported when matching fails; an explicit assumption must not override rejection. |
-| State-changing custom callback or unsupported continuation | Matcher checks defaults and excludes continuations; reset-queue regression | Unsupported for unrecognized/default-replacement behavior. |
-| Changed reply destination, zero-input direct reply | Existing unsupported-reply regressions | Unsupported deferred path with existing diagnostic, even with an assumption. |
-| Unresolved caller/service or invalid decoded input | Existing incomplete/rejection regressions | Not established (or invalid options for malformed API input); existing diagnostic, no coverage. |
-| Reference service without a matching trusted record, or mismatched record | New evidence checks required | Not established by default; explicitly assumed only if the recognized path and independent contract are supplied. Never checked solely by module identity or matcher success. |
+| Variant | Matcher outcome | No applicable record or assumption | Explicit contract | Applicable reference record |
+| --- | --- | --- | --- | --- |
+| Exact reference service | Accepted | Not established | Assumed | Checked |
+| Static module name only | Accepted | Not established | Assumed | Does not apply |
+| Service variable name only | Accepted | Not established | Assumed | Does not apply |
+| Observer tag only | Accepted | Not established | Assumed | Does not apply |
+| Integer multiplier only | Accepted | Not established | Assumed | Does not apply |
+| Queue insertion at the head or removal from the tail | Rejected | Unsupported | Unsupported | Does not apply |
+| Changed holder or observation helper | Rejected | Unsupported | Unsupported | Does not apply |
+| Custom information, cast, continuation or code-change callback | Rejected | Unsupported | Unsupported | Does not apply |
+| Reply to the control caller or zero-input direct reply | Rejected | Unsupported | Unsupported | Does not apply |
+| Unresolved or malformed decoded inputs | Resolution fails | Not established | Not established | Does not apply |
+| Reference with missing record, wrong configuration, invalid record identifier or different BEAM | Accepted when the recognized path is unchanged | Not established | Assumed | Does not apply |
 
-In testing accepted services with evidence, repeat both interval requests
-and retain #28's immediate, pre-dispatch and held-admission scenarios,
-matching receipt, overlapping predecessors, deduplication and rejection
-checks. #41 checks the chosen concrete implementation and delivers its
-record/lemmas. #42 implements evidence classification and its
-preservation through the checked report path. #43 tests each variant and
-documents actual outcomes. #37 must use the resulting relation and
-record applicability, rather than treating the existing
-`AcceptedSource.reply` success premise as a proof of service refinement.
-No new analysis, proof execution or artifact reproduction is asserted by
-this design decision.
+The expected rejection diagnostics are unchanged:
+`:unsupported_fifo_service` for changed queue/helper/callback structure,
+`:unsupported_reply_path` for the changed reply or direct rejection, and
+the original source resolution errors for unavailable inputs. A valid
+explicit assumption never overrides a rejected source path. The
+service-variant regressions use both requested intervals and both
+assumption settings. Accepted variants preserve the original request
+identity, the ordered cases, dependency union and conditional timing
+of the reference report whenever coverage is licensed. The reference
+entry list includes a duplicate to exercise #36 deduplication.
+Whole-call requests retain both uncovered pre-FIFO phases even with a
+valid pre-FIFO duration allowance; no-coverage results have neither
+FIFO nor whole-call upper bounds. The existing #28 immediate,
+pre-dispatch and held-admission cases and matching-reply OTP regressions
+remain in the suite.
+
+#### Reproducible validation and acceptance record
+
+Run the affected checks from the repository root:
+
+```sh
+mix test test/reduction_bounds/conditional_wait_test.exs
+mix test.lean test/reduction_bounds/conditional_wait_otp_proof_test.exs test/reduction_bounds/conditional_wait_proof_test.exs
+mix check
+mix docs --warnings-as-errors
+mix test
+mix test.lean
+mix test.integration
+```
+
+Alternatively run `bash scripts/check_conditional_wait_service_variants.sh`
+to retain the individual full-suite command logs and exit statuses,
+revision, dirty-tree delta, untracked input fingerprints and toolchain
+information in `_build/service_variant_validation/`. The script does not
+change the existing test tags or imply success when a command fails.
+The compiled-service test emits its reference record only after the
+uncached proof and applicability regressions succeed. It also writes
+`<evidence_id>.variants.etf` in the same evidence directory, containing
+the independently compiled variant hashes and observed report
+classifications for both intervals and assumption settings, together
+with the corresponding reference evidence identifier, source and
+configuration. These are observed regression results, not checked
+correspondence records for the variants. Retain the record from the
+actual run together with its logs; old files in the evidence directory
+are not evidence that the current run succeeded.
+
+#### Parent issue #38 assessment
+
+| #38 criterion | Evidence and remaining boundary |
+| --- | --- |
+| Certified fragment and traceable relation | #40 narrows the checked implementation to an exact applicable record; #41 binds the verified BEAM and configuration. |
+| Coverage status and independent contract | #42 reports checked, assumed, unestablished and unsupported separately; only eligible evidence permits coverage. |
+| Independent runtime contracts | The contracts above separately state FIFO behavior, serialization, original reply identity, local calls, registration, observation, deployment and entry coverage. They are premises, not conclusions of the analyzer. |
+| Source-to-model correspondence | #41 checks the reference equations and trace lemmas with the queue and observation contracts, including the singleton map projection. It does not prove arbitrary map equivalence. |
+| Positive and negative regressions | The #43 matrix and the retained OTP tests cover the reference and the independently changed accepted/rejected variants. Actual results must be retained from the run. |
+| Public aggregation and interval | #42 preserves #36 and #28 through the evidence gate; the #43 tests repeat both intervals, deduplication and timing. |
+| Lean, OTP and repository checks | Run the commands above and retain the actual results and reference evidence. Completion is contingent on successful execution. |
+
+The handoff to #37 is the `:one_slot_fifo_v1` independent contract,
+`ServiceEvidence.lookup/5`, the reference callback and trace lemmas
+including `observedEntryRefinement`, `referenceServiceTrace` and
+`referenceServiceReturn`, and the public gate lemmas
+`certifiedPublicReport`, `certifiedDependency`,
+`certifiedRejection` and `certifiedMissingCorrespondence`. A successful
+matcher is not itself a refinement proof. The remaining decoder and
+deployment correspondence, stable registration and fresh identity,
+valid entry coverage and duration contracts are independent premises.
+General decoder equivalence (#33), arbitrary service refinement and
+deployed timing (#29) remain outside this scope; #39 is the subsequent
+paper artifact assessment.
 
 ## Public option normalization and aggregation
 

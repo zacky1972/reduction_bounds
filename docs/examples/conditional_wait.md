@@ -177,6 +177,26 @@ No record directory is searched automatically, and the analyzer does
 not invoke Lean. A supplied BEAM must be byte-identical to the verified
 record, not merely compiled from the same source.
 
+### Service variant regressions
+
+The reference artifact is checked only when its exact BEAM and verified
+configuration match a trusted record. Renaming the static module,
+renaming a service variable, changing the observation tag or changing
+the integer multiplier does not transfer that evidence, even when the
+matcher accepts the variant. Without the explicit contract the result
+is incomplete with no coverage; with the contract it has conditional
+FIFO coverage. Changing the queue order, recognized helper behavior or
+default callback behavior instead rejects the path, regardless of
+the assumption option.
+
+The [verification matrix](../conditional_wait_verification.md#service-variant-and-evidence-matrix-43)
+lists the independent variants, rejection diagnostics, validation
+commands and evidence needed for the checked reference. The tests
+compare FIFO and whole-call reports, including conditional timing and
+dependency deduplication. The actual successful verification run,
+rather than a syntactic match or a regression expectation, is the source
+of the checked reference record.
+
 ## FIFO entry and timing
 
 The default `interval: :queue_entry_to_reply` covers waits beginning at

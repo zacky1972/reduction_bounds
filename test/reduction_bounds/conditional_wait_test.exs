@@ -4,7 +4,7 @@ defmodule ReductionBounds.ConditionalWaitTest do
   alias ReductionBounds.ConditionalWait.{ServiceEvidence, Source}
   alias ReductionBounds.Fixtures.OneSlotFIFO
   alias ReductionBounds.Fixtures.OneSlotFIFO.{Caller, Service}
-  alias ReductionBounds.TestFixtures
+  alias ReductionBounds.{ConditionalWaitVariants, TestFixtures}
 
   @site {Caller, :check, 2}
   @fixture Path.expand("../fixtures/one_slot_fifo.ex", __DIR__)
@@ -168,6 +168,19 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert :gen_server.wait_response(second, 1_000) == {:reply, {:ok, 24}}
   end
 
+  test "independent service variants require explicit correspondence or fail closed" do
+    ConditionalWaitVariants.with_trusted(nil, fn ->
+      rows =
+        ConditionalWaitVariants.assert_variants(
+          TestFixtures.one_slot_fifo_beams(),
+          __MODULE__.IndependentRename,
+          :assumed
+        )
+
+      assert length(rows) == 12
+    end)
+  end
+
   test "resolves a different statically registered target from its supplied code" do
     renamed = ReductionBounds.ConditionalWaitTest.Renamed
 
@@ -212,19 +225,24 @@ defmodule ReductionBounds.ConditionalWaitTest do
        compile_variant(changed_queue, &String.replace(&1, ":queue.in(", ":queue.in_r("))}
     ]
     |> Enum.each(fn {reason, variant, beams} ->
-      assert {:ok, result} =
-               analyze({Module.concat(variant, "Caller"), :check, 2},
-                 beam_binaries: beams,
-                 entry_states: [idle]
-               )
+      site = {Module.concat(variant, "Caller"), :check, 2}
 
-      assert result.status == :incomplete
-      assert result.diagnostics == [reason]
-      assert result.covered_interval == nil
-      assert result.reply == nil
-      assert result.assumptions.service_correspondence.status == :unsupported
-      assert result.assumptions.service_correspondence.contract == nil
-      assert result.assumptions.service_correspondence.evidence_id == nil
+      for interval <- [:queue_entry_to_reply, :call_send_to_reply], assumed <- [false, true] do
+        opts =
+          Keyword.put(ConditionalWaitVariants.options(beams, interval), :entry_states, [idle])
+
+        opts =
+          if assumed,
+            do: Keyword.put(opts, :service_correspondence, :assume_one_slot_fifo_v1),
+            else: opts
+
+        assert {:ok, result} = ReductionBounds.analyze_conditional_wait(site, opts)
+        ConditionalWaitVariants.assert_no_coverage(result, interval, reason)
+        assert result.reply == nil
+        assert result.assumptions.service_correspondence.status == :unsupported
+        assert result.assumptions.service_correspondence.contract == nil
+        assert result.assumptions.service_correspondence.evidence_id == nil
+      end
     end)
   end
 
@@ -244,11 +262,31 @@ defmodule ReductionBounds.ConditionalWaitTest do
           {[beam_binaries: [caller_beam, caller_beam]], {:duplicate_module, Caller}},
           {[beam_binaries: [<<0>>]], :unreadable_beam}
         ] do
-      assert {:ok, result} = analyze(Keyword.put(options, :entry_states, [idle]))
-      assert result.status == :incomplete
-      assert result.covered_interval == nil
-      assert result.dependencies == []
-      assert result.diagnostics == [diagnostic]
+      for interval <- [:queue_entry_to_reply, :call_send_to_reply], assumed <- [false, true] do
+        defaults =
+          TestFixtures.one_slot_fifo_beams()
+          |> ConditionalWaitVariants.options(interval)
+          |> Keyword.put(:entry_states, [idle])
+
+        opts = Keyword.merge(defaults, options)
+
+        opts =
+          if assumed,
+            do: Keyword.put(opts, :service_correspondence, :assume_one_slot_fifo_v1),
+            else: opts
+
+        assert {:ok, result} = ReductionBounds.analyze_conditional_wait(@site, opts)
+        ConditionalWaitVariants.assert_no_coverage(result, interval, diagnostic)
+
+        evidence = result.assumptions.service_correspondence
+
+        expected =
+          if diagnostic == :unsupported_reply_path, do: :unsupported, else: :not_established
+
+        assert evidence.status == expected
+        assert evidence.evidence_id == nil
+        assert evidence.contract == nil
+      end
     end
 
     assert {:ok, result} = analyze([])
