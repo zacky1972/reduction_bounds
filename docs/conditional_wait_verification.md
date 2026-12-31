@@ -821,8 +821,8 @@ beam digest. None has a checked evidence identifier, and an explicit
 assumption cannot override a rejected path. For accepted paths without
 entry snapshots the classifier can still determine service correspondence
 without claiming a covered interval. `UnlicensedBasis` records the
-unlicensed evidence shapes for #47; connecting each concrete failure
-to the final wrapper remains that issue's proof obligation.
+unlicensed evidence shapes; #47 connects those failure shapes to the
+final wrapper under the independent dispatcher contracts below.
 
 The observation bridge's assumption is not arbitrary map equivalence:
 the runtime `Enum.map/2` and proof-only `:lists.map/2` specialization
@@ -929,6 +929,109 @@ mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs
 
 This change is a proposed composition until that check has passed in the
 project toolchain. Retain the actual test results before closing #46.
+
+## Issue #47: certified rejection, scope and conditional duration
+
+`lean/conditional_wait_guarantees.lean` composes the checked #34--#36
+components and #42 gate over the same public boundary as #46
+(`analyzeCertified`, the translated `analyze_with_evidence/6` reached by
+`ReductionBounds.analyze_conditional_wait/2`). It does not assume the
+final result or modify the production API.
+
+| Public path | Composed theorem and independent inputs |
+| --- | --- |
+| Invalid options at a valid public site | `publicInvalidOptions` composes the checked normalizer rejection with the gate short circuit. No source or evidence result is required. |
+| Unreadable or duplicate BEAM, absent/debug-info-unavailable caller, rejected caller shape or guard | `DecodedFailure`, `sourceFailureOf` and `publicSourceFailure` derive the provisional rejection from the independent `SourceBoundary` index/definition equations and the translated caller resolver; the unknown-server classifier contract supplies missing evidence. |
+| Missing/undecodable server or rejected reply/service path | `publicReplyFailure` uses the same index, definitions and resolved call, plus the independent `replyResult` failure. `ReplyFailureEvidence` ties #45's unlicensed evidence to the selected module or its absence and the actual diagnostic. The classifier contract is restricted to the identity, rejected reply and diagnostic; either explicit-option setting leaves the rejection intact. |
+| Recognized path with no entry snapshots | `publicMissingEntries` uses the existing accepted-source and normalized-options component proofs; even eligible evidence cannot replace the missing entries or erase the diagnostic. |
+| Recognized, nonempty path without applicable correspondence | `publicMissingCorrespondenceNormalized` computes the provisional report for either normalized timing form and composes the failing gate. `MissingClassification` fixes the same selected service beam, absence of an applicable reference, absence of opt-in, and identity/deferred-reply classifier equation. No coverage or timing result appears in the classifier premise. |
+| Eligible checked or explicitly assumed path | `publicScopeAndTiming` uses #46's `InvocationPremises`, computed timing and matching endpoint to identify the same certified result, applicable wait coverage, interval fields and timing record. `publicConditionalTiming` adds the independent elapsed-duration validity condition and proves the maximum and requested-bound arithmetic for a completed invocation. |
+
+`NoCoverage` requires incomplete status, the original diagnostic,
+no covered interval, empty cases and dependencies, no FIFO or requested
+upper bound, and all phases of the requested interval uncovered.
+`preserveRejection` establishes these fields on the actual gated
+report while preserving the selected evidence and timing assumptions.
+It does not require a failed report to be a valid operational invocation.
+All external classifier equations are still trusted dispatcher contracts;
+the checked gate cannot independently establish the production decoder,
+classifier or native-code semantics. The theorem about source failures
+is scoped to normal success/error returns on admitted inputs, not
+arbitrary exceptions.
+
+For eligible evidence, `ScopedReport` and `wholeCallIncomplete` fix
+the covered interval from FIFO entry to the original matching receipt.
+For a whole-call request, both `:delivery_and_dispatch` and
+`:dispatch_to_fifo_entry` remain uncovered, even if the timing field
+includes an assumed whole-call duration. A complete FIFO result does
+not imply a complete whole-call result or an exact wait set.
+
+For a supplied FIFO contract, let the independently observed
+FIFO-entry-to-matching-receipt duration be bounded by the sum of the
+actual entry's initial holder residual, queued predecessor bounds,
+target bound and handoff/reply overhead (`AdapterProof.duration`).
+The feasible-entry witness puts that actual entry in the supplied list.
+`maximumBoundsEntry` then bounds the actual elapsed time by the maximum
+over that list, including duplicates. If the requested interval is the
+whole call and the separate actual pre-FIFO duration does not exceed
+the justified allowance, the two upper bounds can be added.
+`RequestedGuarantee` distinguishes the FIFO-only case, the conditional
+addition case, and the absent/empirical allowance (no whole-call bound).
+Without a FIFO contract, `computedTiming` reports neither upper bound.
+Elapsed inputs are in microseconds and must refer to the same completed
+invocation and its respective intervals; their measurement, validity
+and deployment worst-case calibration are external obligations, not
+deduced from the wait trace, successful service matcher or evidence
+flag. No liveness claim is made.
+
+### Parent #37 acceptance and #39 handoff
+
+| Parent obligation | Evidence to retain |
+| --- | --- |
+| Independent premises, same invocation and certified fragment | #45 premise inventory, #46 `invocationComposition`, `coverageOfReturnedReport`; reference artifact or explicit assumed contract with operational witness. |
+| Observed and pending wait coverage in the returned report | #46 coverage proof and #47 `publicScopeAndTiming`; actual feasible entry and deduplicated dependency witness. |
+| Failure behavior and exact scoped interval | #47 public failure theorems, `NoCoverage`, `ScopedReport` and matching-return proof; both pre-FIFO phases remain uncovered for whole-call requests. |
+| Conditional duration arithmetic | #47 `publicConditionalTiming` and `RequestedGuarantee`; retain the independent timing validity assumptions, not a deployed worst-case claim. |
+| Reproducibility and checked boundary | Retain the successful composed and affected Lean/OTP logs, exact revision/delta and toolchain/configuration, existing axiom audit and uncached compiled public check. |
+
+The compiled-code proof test includes the new file after #46, without
+new translation cutoffs or axioms. The ordinary regression adds a
+matrix over both requested intervals, absent/supplied FIFO contract,
+all three pre-queue allowance forms, overlapping and duplicate entries;
+existing checked, assumed, mismatched and unsupported artifact tests
+and actual matching/wrong-reply and outstanding-wait tests are retained.
+
+Use the following command from the repository root after applying the
+changes. It runs each check once, captures logs and exit statuses, and
+records the revision, working-tree inputs and toolchain. No automatic
+retry is performed.
+
+```sh
+bash scripts/check_conditional_wait_public.sh
+```
+
+The script runs these commands:
+
+```sh
+mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs
+mix test.lean test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/conditional_wait_otp_proof_test.exs
+mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/one_slot_fifo_test.exs
+git diff --check
+mix check
+mix docs --warnings-as-errors
+mix test
+mix test.lean
+mix test.integration
+```
+
+The results under `_build/conditional_wait_public_validation/` are the
+local validation record for #47. Assess any unexpected failure before
+rerunning. This section describes the proposed composition and acceptance
+mapping, not a successful run of the new proof. Confirm the actual
+successful validation record before closing #47 and its parent #37.
+The immutable verification artifact and paper acceptance remain #39;
+the residual decoder/codec correspondence and deployment timing
+validation remain #33 and #29.
 
 ## Composition at the public API boundary
 

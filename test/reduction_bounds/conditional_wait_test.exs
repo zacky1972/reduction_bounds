@@ -79,6 +79,8 @@ defmodule ReductionBounds.ConditionalWaitTest do
                  :dispatch_to_fifo_entry,
                  :fifo_entry_to_matching_reply
                ]
+      else
+        assert result.uncovered_phases == [:fifo_entry_to_matching_reply]
       end
     end
 
@@ -402,6 +404,60 @@ defmodule ReductionBounds.ConditionalWaitTest do
     assert idle.timing.requested_upper_bound == {:assumed_upper_bound, 15}
   end
 
+  test "timing options do not change certified coverage or manufacture bounds" do
+    entries = [
+      %{holder: :idle, queued: []},
+      %{holder: :initialization, queued: [:shared]},
+      %{holder: {:request, :active}, queued: [:shared, :second]},
+      %{holder: :initialization, queued: [:shared]}
+    ]
+
+    fifo = %{initialization: 30, predecessor: 12, target: 10, handoff_and_reply: 5}
+    assert {:ok, baseline} = analyze(entry_states: entries)
+
+    for interval <- [:queue_entry_to_reply, :call_send_to_reply],
+        contract <- [nil, fifo],
+        pre <- [nil, {:empirical, 9}, {:assumed_upper_bound, 9}] do
+      assert {:ok, result} =
+               analyze(
+                 entry_states: entries,
+                 interval: interval,
+                 timing: [fifo: contract, pre_queue: pre]
+               )
+
+      assert result.assumptions.service_correspondence.status == :assumed
+      assert result.covered_interval == baseline.covered_interval
+      assert result.dependencies == baseline.dependencies
+      assert result.cases == baseline.cases
+      assert result.requested_interval == interval
+      assert result.timing.fifo_assumptions == contract
+      assert result.timing.pre_queue_allowance == pre
+
+      assert result.timing.fifo_upper_bound ==
+               if(contract == nil, do: nil, else: {:assumed_upper_bound, 57})
+
+      expected =
+        case {interval, contract, pre} do
+          {_, nil, _} -> nil
+          {:queue_entry_to_reply, _, _} -> {:assumed_upper_bound, 57}
+          {:call_send_to_reply, _, {:assumed_upper_bound, 9}} -> {:assumed_upper_bound, 66}
+          _ -> nil
+        end
+
+      assert result.timing.requested_upper_bound == expected
+
+      if interval == :queue_entry_to_reply do
+        assert result.status == :complete
+        assert result.uncovered_phases == []
+        assert result.diagnostics == []
+      else
+        assert result.status == :incomplete
+        assert result.uncovered_phases == [:delivery_and_dispatch, :dispatch_to_fifo_entry]
+        assert result.diagnostics == [:uncovered_pre_queue_interval]
+      end
+    end
+  end
+
   test "unresolved replies and missing entries leave the whole call uncovered" do
     for {options, reason} <- [
           {[arguments: [:target, 0], entry_states: [%{holder: :idle, queued: []}]],
@@ -423,6 +479,26 @@ defmodule ReductionBounds.ConditionalWaitTest do
       assert result.dependencies == []
       assert result.cases == []
       assert result.diagnostics == [reason]
+    end
+  end
+
+  test "missing entry assumptions erase bounds despite explicit service correspondence" do
+    fifo = %{initialization: 30, predecessor: 12, target: 10, handoff_and_reply: 5}
+
+    for interval <- [:queue_entry_to_reply, :call_send_to_reply] do
+      assert {:ok, result} =
+               analyze(
+                 entry_states: [],
+                 interval: interval,
+                 timing: [fifo: fifo, pre_queue: {:assumed_upper_bound, 9}]
+               )
+
+      ConditionalWaitVariants.assert_no_coverage(result, interval, :missing_entry_states)
+      assert result.assumptions.service_correspondence.status == :assumed
+      assert result.timing.fifo_assumptions == fifo
+      assert result.timing.pre_queue_allowance == {:assumed_upper_bound, 9}
+      assert result.timing.fifo_upper_bound == nil
+      assert result.timing.requested_upper_bound == nil
     end
   end
 
