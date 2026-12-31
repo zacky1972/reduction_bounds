@@ -40,10 +40,9 @@ theorem fieldGet (entries : List (Lynx.Term × Lynx.Term)) (key : String)
 theorem exactUpdate (entries : List (Lynx.Term × Lynx.Term)) (key : String)
     (previous value : Lynx.Term) (present : fieldLookup entries key = some previous) :
     Erlang.maps.«update/3» (.atom key) value (.map entries) =
-      .ok (.map ((.atom key, value) :: entries)) := by
-  have existsKey := congrArg Option.isSome present
-  simp [fieldLookup, Lynx.Term.mapLookup] at existsKey
-  simp [Erlang.maps.«update/3», existsKey]
+      .ok (.map (Lynx.Term.mapPut (.atom key) value entries)) := by
+  change Lynx.Term.mapLookup entries (.atom key) = some previous at present
+  simp [Erlang.maps.«update/3», present]
 
 theorem lookupUpdated (entries : List (Lynx.Term × Lynx.Term)) (key : String)
     (value : Lynx.Term) :

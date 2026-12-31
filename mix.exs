@@ -26,7 +26,7 @@ defmodule ReductionBounds.MixProject do
   def application do
     [
       mod: {ReductionBounds.Application, []},
-      extra_applications: [:logger]
+      extra_applications: [:logger, :crypto]
     ]
   end
 
@@ -79,6 +79,7 @@ defmodule ReductionBounds.MixProject do
         <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous" onload="window.renderDocumentationMath()"></script>
         """
       },
+      skip_code_autolink_to: ["ReductionBounds.ConditionalWait.Result", "IO.warn_once/3"],
       assets: %{"docs/baselines" => "."},
       extras: [
         "README.md",
@@ -94,6 +95,9 @@ defmodule ReductionBounds.MixProject do
         "docs/examples/rpc_cost.md",
         "docs/examples/rpc_completion.md",
         "docs/examples/rpc_source.md",
+        "docs/examples/conditional_wait.md",
+        "docs/conditional_wait_verification.md",
+        "docs/conditional_wait_triage.md",
         "docs/examples/rpc_workflow.md",
         "docs/proof.md",
         "docs/roadmap.md",
@@ -141,7 +145,7 @@ defmodule ReductionBounds.MixProject do
   def aliases do
     [
       "test.lean": ["test --only lean"],
-      "test.integration": ["test --only integration"],
+      "test.integration": ["test --only integration --max-cases 2"],
       "test.all": ["test --include lean --include integration"],
       check: [
         "hex.audit",
@@ -193,7 +197,9 @@ defmodule ReductionBounds.MixProject do
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:spellweaver, "~> 0.1.8", only: [:dev, :test], runtime: false},
-      {:lynx, "~> 0.2.0"},
+      {:lynx,
+       git: "https://github.com/josevalim/lynx.git",
+       ref: "8cc881a7ad25836c5201a5960a05cea61b85e5c1"},
       {:circular_buffer,
        git: "https://github.com/elixir-toniq/circular_buffer.git", tag: "v1.1.0", only: :test}
     ]

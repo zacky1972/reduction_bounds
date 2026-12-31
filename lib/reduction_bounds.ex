@@ -386,9 +386,9 @@ defmodule ReductionBounds do
 
   @type target :: {module(), atom(), arity()}
   @type target_result ::
-          {:ok, [Lynx.Laws.report()]}
+          {:ok, [Lynx.report()]}
           | {:error,
-             {:verification_failed, [Lynx.Laws.report()]}
+             {:verification_failed, [Lynx.report()]}
              | {:lynx, Exception.t()}
              | :timeout
              | {:task_exit, term()}}
@@ -1272,6 +1272,72 @@ defmodule ReductionBounds do
       false -> {:error, :invalid_options}
       error -> error
     end
+  end
+
+  @typedoc "An identifier for a request in conditional FIFO wait analysis."
+  @type conditional_wait_request_id :: atom() | integer() | binary()
+
+  @typedoc "The interval requested for conditional FIFO wait analysis."
+  @type conditional_wait_interval :: :queue_entry_to_reply | :call_send_to_reply
+
+  @typedoc "Service correspondence evidence, independently of interval coverage."
+  @type conditional_wait_service_correspondence :: %{
+          status: :checked | :assumed | :not_established | :unsupported,
+          contract: :one_slot_fifo_v1 | nil,
+          service: module() | nil,
+          beam_sha256: String.t() | nil,
+          evidence_id: String.t() | nil
+        }
+
+  @typedoc """
+  The conditional FIFO wait report, including the covered interval, dependencies,
+  assumptions, timing, and diagnostics. See the [conditional wait guide](docs/examples/conditional_wait.md)
+  for the report fields and their interpretation.
+  """
+  @type conditional_wait_result :: %{
+          status: :complete | :incomplete,
+          call_site: mfa(),
+          server: module() | nil,
+          request: {:check, conditional_wait_request_id(), integer()} | nil,
+          reply: %{kind: :deferred, destination: :original_from} | nil,
+          requested_interval: conditional_wait_interval(),
+          covered_interval:
+            {{:entered, conditional_wait_request_id()},
+             {:reply_received, conditional_wait_request_id()}}
+            | nil,
+          uncovered_phases: [atom()],
+          dependencies: [map()],
+          cases: [map()],
+          assumptions: %{
+            entry_states: [map()],
+            entry_state_coverage: :caller_assumption,
+            runtime: :stable_local_registration_and_fresh_request_ids,
+            service_correspondence: conditional_wait_service_correspondence()
+          },
+          timing: map(),
+          diagnostics: [term()]
+        }
+
+  @doc """
+  Analyzes the waits of a single synchronous GenServer call in the supported
+  one-slot FIFO fragment using Elixir BEAM debug information.
+
+  Pass the caller MFA, the caller and service BEAM binaries, the concrete
+  caller arguments, and a covering list of feasible FIFO entry states.
+  Use `:queue_entry_to_reply` for the FIFO guarantee or `:call_send_to_reply`
+  to also request the pre-queue interval. See the conditional wait guide for
+  the recognized code shape, result fields, and optional timing contracts.
+
+  A matching trusted service record is required for checked correspondence.
+  Otherwise, use `service_correspondence: :assume_one_slot_fifo_v1` only when
+  the independent service contract is justified. Without either, a recognized
+  service has no covered interval. Evidence is reported in
+  `assumptions.service_correspondence`; it is separate from coverage status.
+  """
+  @spec analyze_conditional_wait({module(), atom(), 2}, keyword()) ::
+          {:ok, conditional_wait_result()} | {:error, :invalid_options}
+  def analyze_conditional_wait(call_site, options) do
+    ReductionBounds.ConditionalWait.analyze(call_site, options)
   end
 
   defp verify_rpc_candidate(target, candidate, postludes, options) do
