@@ -87,6 +87,35 @@ changed queue or reply path outside the supported shape, the direct
 server rejection, and absent entry states report `:incomplete` with
 diagnostics. Malformed API options return `{:error, :invalid_options}`.
 
+## Rejected call example
+
+Using the same compiled binaries and site as above, the reference caller's
+nonnegative-input guard prevents a negative input from issuing a call.
+Even an explicitly assumed service contract cannot license coverage of
+this rejected caller path:
+
+```elixir
+{:ok, rejected} =
+  ReductionBounds.analyze_conditional_wait(site,
+    beam_binaries: beams,
+    arguments: [:target, -1],
+    service_correspondence: :assume_one_slot_fifo_v1,
+    entry_states: [%{holder: :idle, queued: []}],
+    interval: :call_send_to_reply
+  )
+
+:incomplete = rejected.status
+nil = rejected.covered_interval
+[] = rejected.dependencies
+[:caller_does_not_issue_call] = rejected.diagnostics
+nil = rejected.timing.fifo_upper_bound
+nil = rejected.timing.requested_upper_bound
+```
+
+Both pre-FIFO phases and the FIFO interval are uncovered in this rejection.
+This is different from an eligible whole-call result, which retains its
+FIFO covered interval and dependencies.
+
 ## Service correspondence policy (#40–#42)
 
 The milestone #2 scope decision is specified in the

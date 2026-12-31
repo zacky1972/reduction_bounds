@@ -61,6 +61,9 @@
     "rootname",
     "subissues",
     "workstream",
-    "nonmatching"
+    "nonmatching",
+    "fixpoint",
+    "toplevel",
+    "AFLAGS"
   ]
 }

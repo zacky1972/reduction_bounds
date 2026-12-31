@@ -16,6 +16,256 @@ returned report. The test loads the #25 Lean model from
 The check uses the ReductionBounds axiom audit and bypasses the
 persistent verification cache.
 
+## Issue #39: immutable scoped artifact and acceptance record
+
+### Frozen implementation and reproduction status
+
+The implementation input for the milestone #2 artifact is the immutable
+[ReductionBounds revision 30856c3a](https://github.com/zacky1972/reduction_bounds/tree/30856c3aa2b2d142d05ec2f33e524719bf6f895c).
+This is the committed #47 result following the #45 and #46 composition.
+The five #47 files at this revision were compared with the final files
+used for the reported successful #47 validation. The previous local
+validation record is
+`_build/conditional_wait_public_validation/20261231T020824Z-34998/`;
+all nine listed commands were reported successful. The earlier report
+is not an independent reproduction of the immutable commit, and its
+configuration file and raw service evidence have not been inspected here.
+
+| Input | Fixed value or evidence |
+| --- | --- |
+| ReductionBounds implementation | `30856c3aa2b2d142d05ec2f33e524719bf6f895c` (not the moving dev branch) |
+| Lynx | `8cc881a7ad25836c5201a5960a05cea61b85e5c1` in the immutable `mix.lock` |
+| Lean | `leanprover/lean4:v4.36.0` in both the pinned repository and Lynx toolchain files |
+| Elixir, OTP, ERTS, Lake, OS and architecture | Read from the actual new reproduction and reference evidence; no final configuration is claimed before the run |
+| Fixture and checked compiler inputs | `test/fixtures/one_slot_fifo.ex`, `test/test_helper.exs` and the reference record's actual compiler options, BEAM compile information, source and proof input fingerprints |
+| Test settings | Seed 0, 16 maximum concurrent test cases for ordinary and Lean suites, integration alias with two cases; independent proof checks explicitly use `cache: false` |
+| Other configurations | Historical decoder comparisons and kernel checks in this guide are component evidence only; another full configuration is outside this artifact unless reproduced and recorded separately |
+
+The #39 harness and this acceptance guide are separate from the frozen
+implementation revision. No checked production code, proof or existing
+test assertion is changed by the harness. Changes after the frozen
+revision must not silently become part of its proof evidence. A newly
+compiled reference BEAM may differ from another build due to compiler
+settings or source paths; the exact bytes of each successful build must
+have their own applicable checked record.
+
+### Reproduce and retain the artifact
+
+Install Git, the pinned Elixir/OTP environment, Elan with the Lean
+toolchain above, Mix/Hex, and the repository's normal static-check
+dependencies. The first reproduction records the exact Elixir and OTP
+configuration actually used; the configuration then becomes the
+comparison input for reproducing that claimed configuration. Use the
+existing dependency lock, not dependency updates.
+
+From the dev checkout containing the #39 harness:
+
+```sh
+bash scripts/freeze_conditional_wait_artifact.sh
+```
+
+The script creates a fresh detached Git worktree at the fixed revision,
+fetches the locked Mix dependencies, checks the exact Lynx and Lean
+pins, and runs the following focused and full checks. The existing
+normal proof-cache policy is retained for the full suite; the compiled
+public, decoder and reference checks still explicitly bypass it. The
+worktree has independent build products rather than reusing the prior
+checkout's local build. No retry is performed.
+
+If the static check cannot download Bun due to a network or certificate
+error, install the official Bun runtime, version 1.3.0, separately using
+normal certificate verification. Supply its absolute executable path:
+
+```sh
+REDUCTION_BOUNDS_ARTIFACT_BUN=/absolute/path/to/bun \
+  bash scripts/freeze_conditional_wait_artifact.sh
+```
+
+The harness stages only this executable in the new worktree, checks the
+version before use, and records the actual version and SHA-256 digest
+used by the static check. It does not copy existing project build
+products, change the frozen source or dependency lock, bypass TLS
+verification, or omit any check. Retain failed run records separately.
+
+```sh
+mix deps.get
+mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs --seed 0 --max-cases 16
+mix test.lean test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/conditional_wait_otp_proof_test.exs --seed 0 --max-cases 16
+mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/one_slot_fifo_test.exs --seed 0 --max-cases 16
+git diff --check HEAD
+mix check
+mix docs --warnings-as-errors
+mix test --seed 0 --max-cases 16
+mix test.lean --seed 0 --max-cases 16
+mix test.integration --seed 0
+```
+
+After the fresh focused reference run, before the full Lean suite can
+create further evidence, the harness retains the unique locally
+generated reference and variant ETF records. The companion checker
+`scripts/check_conditional_wait_artifact.exs` checks their linkage,
+exact BEAM digest and record identifier, committed source input hashes,
+actual compiler/configuration information, reference reports, audit
+and cache fields, observation-rewrite scope, and all 12 variant rows
+with the four interval/assumption combinations. It also retains the
+original reference BEAM and readable summaries. It is an integrity
+check of the evidence produced by the run, not an independent proof
+or a verifier for untrusted ETF files.
+
+The output is under
+`_build/conditional_wait_artifact/<revision>-<UTC timestamp>-<process id>/`:
+
+- `source.tar.gz`, `source-revision.txt`, `source-tree.txt` and the
+  pinned lock/toolchain inputs identify the immutable source.
+- `environment.txt`, `reproduction-configuration.txt` and the
+  corresponding ETF record specify the actual checked configuration,
+  including compiler options and fixture fingerprint. Preserve this
+  actual configuration for reproduction; do not substitute a historical
+  toolchain from another experiment.
+- `service-evidence/`, `reference-service.beam` and the reference and
+  variant evidence summaries identify the exact checked reference and
+  the observed behavior of separately compiled variants. The summaries
+  are not proof-records for those variants.
+- `results.tsv`, individual command logs and final source/Lynx status
+  reports capture the outcomes and clean input checks. A failure or
+  missing record leaves the acceptance run incomplete; the script does
+  not fabricate results or suppress failures.
+- `acceptance-guide.md`, the two harness inputs, `status.txt`, and
+  `SHA256SUMS` accompany the artifact. The manifest records integrity,
+  not authentication; retain the directory in an immutable store.
+
+For a repeat on the same configuration, supply the first successful
+run's locally generated configuration ETF as the argument:
+
+```sh
+bash scripts/freeze_conditional_wait_artifact.sh /path/to/reproduction-configuration.etf
+```
+
+The new reference configuration, architecture, compiler options, test
+settings, relevant recorded runtime settings and fixture fingerprint
+must agree. The new checked BEAM/evidence pair is
+retained separately because exact compiled bytes need not be identical
+between builds. Verify the retained manifest from inside its directory
+with `shasum -a 256 -c SHA256SUMS`. Run `mix check` and
+`mix docs --warnings-as-errors` again on the dev checkout after the
+#39 guide and example changes; the immutable worktree checks alone do
+not validate those newly added documents.
+
+### Claim-to-evidence matrix
+
+All paths and theorem names below refer to the frozen implementation.
+
+| Paper claim | Evidence kind and location | Limit |
+| --- | --- | --- |
+| Required waits include observed and pending obligations | General model lemmas `fifoCoverage`, `completeCoverage` in `lean/conditional_wait.lean` | Admissible model execution, covering entry states; coverage rather than exactness or liveness |
+| FIFO scope and pre-FIFO wait | General coverage and concrete `matchedIdleDispatchTraces` in the same model; deterministic public immediate, pre-dispatch and held-admission regressions | Same FIFO suffix does not bound earlier latency |
+| Timing example of eight/four ticks and six-tick deadline | `firstRunCompletion`, `laterRunCompletion`, `firstRunMissesSix`, `laterRunMeetsSix` in `lean/first_run_timeout.lean`; `serviceBound` and `operationBound` are general model lemmas | Unit-rate model, immediate grant and receipt; not measured deployed response time |
+| Decoded caller and static target | Compiled `resolveRawDirect`, `resolveRawGuarded`, `reorderedGuardRejected`, `dynamicTargetRejected` in `lean/conditional_wait_caller.lean` | Supported direct/guarded forms and decoded-binding contract, not arbitrary concurrent Elixir |
+| Binary extraction | Compiled general `atomNameIsExactPrefix`, `definitionMapExact`, payload/duplicate lemmas and concrete container examples in `lean/conditional_wait_beam_decoder.lean`; raw/gzip OTP comparisons | No general byte decoder equivalence, executable validation or trusted codec proof |
+| Reference FIFO and original reply identity | Compiled reference `observedEntryRefinement`, `grantRefinement`, `completionRefinement`, `sendsOriginalTag` and `receivesMatchingReply` in `lean/conditional_wait_otp_callbacks.lean`; `referenceServiceTrace`, `referenceServiceReturn` in `lean/conditional_wait_otp.lean` | Reference exact BEAM, checked callback scope, explicit queue/observation/runtime contracts; other variants are not checked by this proof |
+| Aggregation and interval report | Compiled normalization and `necessaryDependency`, `reportRetainsWait` in `lean/conditional_wait_adapter.lean`; `certifyReportExact` and `certifyRejectionExact` in `lean/conditional_wait_api.lean` | Canonical injective labels and feasible-entry coverage; duplicate removal does not imply exact waits |
+| Actual positive public API result | `InvocationPremises` in `lean/conditional_wait_premises.lean`; `invocationComposition`, `publicConditionalWaitCoverage`, `coverageOfReturnedReport` in `lean/conditional_wait_composition.lean` | Compiled `analyze_with_evidence/6` boundary, classifier and source dispatcher contracts, same invocation, both eligible evidence paths |
+| Incomplete and rejected public results | `publicInvalidOptions`, `publicSourceFailure`, `publicReplyFailure`, `publicMissingEntries`, `publicMissingCorrespondenceNormalized`, `NoCoverage` in `lean/conditional_wait_guarantees.lean` | Declared normal success/error domain, not arbitrary exceptions |
+| Scope and conditional duration at the final gate | `publicScopeAndTiming`, `wholeCallIncomplete`, `publicConditionalTiming`, `RequestedGuarantee` in the same file | Independent valid elapsed inputs, maximum over entries, justified addition only; no runtime worst-case, no progress claim |
+| Operational examples and service scope | Deterministic ordinary OTP and reference test's 12 independent variant rows for both intervals and both assumption settings | Regression evidence; not a grammar-wide refinement or exhaustive scheduler search |
+
+The direct Lean models and the compiled-code theorems are distinct
+evidence. The focused reference and public proof tests require
+successful reports and include the ReductionBounds axiom audit in
+the postlude. The audit permits only `propext`, `Classical.choice`
+and `Quot.sound` among collected axioms of the new declarations.
+Translation, elaboration, proof and audit failures must make
+validation fail; no `sorryAx` is accepted. Recursive translated
+definitions use the recorded `partial_fixpoint` termination suffixes,
+not new axioms or blanket translation cutoffs.
+The compiled public composition, compiled reference callback check and
+binary scanner check use no translation cutoffs. The separate
+binary-filename regression in the public proof test cuts off
+`:filename.rootname/2` and `:erlang.list_to_atom/1` only in unreachable
+alternatives of its aligned binary input domain; this is not a general
+BEAM-reader or filename proof. The historical zlib probe is not a
+proof of the reachable gzip codec. The reference callback's proof-only
+observation-map specialization and its domain are recorded in the
+reference evidence as described below.
+
+### Premise and trust inventory
+
+| Premise or trusted boundary | Independent meaning and applicability evidence |
+| --- | --- |
+| Lean kernel, Lynx translation and runtime models | Pin exact source/toolchain; run compiled checks and audit. The artifact trusts the supported Core translation and built-in OTP models, not an independently proved general BEAM semantics. |
+| OTP FIFO queue, serialized callback and normal local call | Whole requests append in order, oldest grant, no out-of-band mutation, fresh original reply tags and infinite timeout. Check runtime/deployment contracts and fixture transitions, not analyzer success. |
+| Observation specialization | The proof only rewrites the observation call in `enter/2` to `:lists.map/2` with the same projected request IDs. The singleton checked bridge plus `ObservationContract` and actual observation equivalence/noninterference are required for every proper list encountered. |
+| Binary extraction and codecs | #33 extraction theorems and raw/gzip comparison tests are evidence about the supported byte structures. Exact gzip expansion, atom conversion and ETF success/error correspondence to decoded definitions are independently trusted OTP/decoder contracts. |
+| Supplied-code/deployed-code correspondence and registration | Source witnesses tie actual module/function/site, exact bytes, process and configuration to the invocation. Provision and verify deployment identities and stable local registration; byte or digest equality alone does not prove the running code or provenance. |
+| Evidence selection and service relation | Exact applicable trusted record for the reference, or independently justified operational correspondence with explicit assumption for another recognized service. A matcher, label or self-reported audit is not a runtime witness. |
+| Request/reply identities and entry coverage | Original OTP caller/reference, canonical injective report labels, request/argument agreement and actual pre-append holder/queue projection; all feasible entry states must be covered by the supplied set. These require the independent invocation/entry witnesses in #45. |
+| Actual duration inputs | Valid bounds for the actual entry's residual, predecessor, target and handoff/reply work and separate valid pre-FIFO elapsed allowance on the same invocation. Measurement/calibration and supply assurance are external; empirical allowance and observed maxima are not guarantees. |
+
+### API, verification guide and manuscript reconciliation
+
+The public type and API documentation in `lib/reduction_bounds.ex`
+separate status, service correspondence, requested and covered
+intervals, cases, dependencies, diagnostics and timing.
+The [public example](examples/conditional_wait.md) explicitly declares
+the independent service assumption for its positive example and
+describes trusted checked record provisioning. Its rejected caller
+example illustrates that even assumed service correspondence does not
+restore coverage. For eligible whole-call reports both pre-FIFO phases
+remain uncovered. The scoped artifact therefore agrees with the API
+contract; no production behavior change is proposed in #39.
+
+The manuscript supplied for review is `02PRO_realtime(7).tex` with
+`02PRO_realtime(7).bib`, titled *Compositional Response-Time Analysis for
+Elixir Request--Response Programs*. The following reconciliation is
+against that version, not an assertion that a later manuscript has
+already been updated. SHA-256 of the supplied TeX:
+`85264fcd38bfcd0347f578665aa07e1f90002561eb464a53492fae8c84fc4ca6`;
+of the supplied bibliography:
+`96fdaa7011e4fd86e9f654d7146a145c10b0e2e887087cade6627b019360f157`.
+The manuscript itself belongs to the paper repository and is not copied
+into this implementation repository.
+
+| Manuscript location | Assessment and required revision |
+| --- | --- |
+| Abstract and Introduction | The restricted fragment, finite-prefix coverage, independent conditions and eight/four-tick model are consistent. Final reproducible-artifact language must refer to the actual successful #39 run, not the prior development checks. |
+| Implemented conditional wait analysis and verification; bibliography entry | **Update required.** Replace the old 177369f1 artifact reference with the pinned full 30856c3a revision and link to the final recorded artifact/reproduction. Retain the earlier work as historical evidence. |
+| Executable reference and public interface | **Update required.** The listing currently provides no evidence opt-in or trusted record. Add `service_correspondence: :assume_one_slot_fifo_v1` for an explicitly conditional example, or specify provisioning of the exact checked reference record. A bare recognized caller does not acquire a complete result. Add a rejected call and no-coverage interpretation. |
+| Coverage theorem and interval boundary | The finite-prefix model equation and matching-receipt scope are consistent. State that the incomplete whole-call result retains FIFO coverage only for eligible evidence and nonempty covered entries; rejected paths have no coverage. |
+| Correspondence of compiled components | The reference observation bridge, original reply and aggregation match the checked scope. Preserve the distinction between syntactically recognized variants and independently licensed runtime correspondence. |
+| Conditional composition at the public boundary | **Update required.** The listing of `analyze_with/5`, `publicCoverage` and `publicTiming` describes the provisional components. Identify the final `analyze_with_evidence/6` check and #46/#47 theorems above, and state that the classifier at the dispatcher boundary is an independent contract. |
+| Binary decoding and trusted codecs | Consistent with the scoped extraction and external codec assumptions. No claim of general equivalence is justified. |
+| Reproduction and current evidence | **Update required after the actual run.** Pin the exact new reference configuration and recorded outcomes; label Elixir 1.20.0/OTP 27.3.4.1 kernel and historical OTP 28.3.3/29.2 decoder comparisons as historical component checks, not multiple full #39 configurations. |
+| Lean verification of the introductory example and timing discussion | The unit-rate model and independent timing contracts are consistent. The eight/four-tick and six-tick results are not measured Elixir execution deadlines. |
+| Remaining work for the scoped public guarantee; summary | **Update required.** #38, #28 and #37 are now closed. Replace the four outstanding tasks with their completed scoped results and the actual #39 acceptance status, leaving broader decoder/service, Eta and deployment timing work open. Case-study timing observations are separate historical evidence, not a new deployment proof. |
+
+### Closeout assessment and acceptance gates
+
+| Issue | Evidence permitting scoped closure |
+| --- | --- |
+| [#38](https://github.com/zacky1972/reduction_bounds/issues/38) | Already closed: exact reference service scope, independent runtime contract, evidence policy, reference and variant checks in the preceding sections. Reproduce the actual reference and variant records with this artifact. |
+| [#28](https://github.com/zacky1972/reduction_bounds/issues/28) | Already closed: matched-trace theorem and deterministic immediate, suspended-before-dispatch and held-admission OTP tests; both pre-FIFO phases remain uncovered even with conditional timing allowance. |
+| [#37](https://github.com/zacky1972/reduction_bounds/issues/37) | Already closed: #45 independent premises, #46 actual returned-report coverage and matching endpoint, #47 rejected paths, interval and conditional timing composition. All nine #47 validation commands were reported passing. |
+| [#39](https://github.com/zacky1972/reduction_bounds/issues/39) | Implementation revision pinned; verification and paper reconciliation procedures prepared. Actual immutable reproduction, configuration, evidence bundle and manuscript corrections must be confirmed before closure. |
+| [#24](https://github.com/zacky1972/reduction_bounds/issues/24) / [#22](https://github.com/zacky1972/reduction_bounds/issues/22) / milestone #2 | The claim matrix, independent-premise inventory, fixture/API examples and scoped proof satisfy the substantive implementation requirements. Final acceptance additionally requires successful #39 evidence and manuscript reconciliation; do not close these on the basis of this preliminary record alone. |
+
+**Current #39 acceptance status: pending.** The actual new artifact
+outcomes, exact checked configuration, record identifiers and manifest
+must be recorded from a successful invocation of the harness, alongside
+the revised manuscript and documentation checks. The previous nine
+successful statuses are prior evidence, not results of this new run.
+
+Milestones #3 through #6 remain extension work: general decoder
+correspondence (#33), broader service/protocol grammar and refinement,
+Eta schedule exploration (#31), and deployment timing calibration and
+validation (#29). No upstream response, general filesystem or zlib
+model, or new deployment timing campaign is required for the scoped
+claim. None of that work is presented as completed.
+
+The remaining sections retain the historical development record
+and the detailed proof and independent-premise inventory. Use the
+frozen revision and actual #39 run rather than historical version
+numbers or prospective issue wording when citing the final artifact.
+
 ## Claims and assumptions by stage
 
 | Stage | Evidence |
