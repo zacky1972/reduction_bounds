@@ -715,6 +715,160 @@ deduplication and predecessor membership searches are quadratic in the
 worst case. This check leaves BEAM-to-deployment correspondence to #33
 and public API composition to #37.
 
+## Independent premises for the public composition (#45)
+
+The existing `PublicProof.AcceptedOptions` and `SupportedCaller` describe
+the accepted normalized options and the supported decoded caller shape.
+`AcceptedSource` records successful dispatcher equations, deployed caller
+definitions, a service binary and stable registration. These are useful
+inputs to the existing provisional proof, but do not by themselves establish
+the decoder's failure behavior, exact deployed caller bytes, the connection
+between the registered process and the original OTP `from` of the
+invocation, or the independent meaning of an eligible service evidence
+classification. `publicCoverage` additionally takes an operational trace
+and feasible entry membership; `certifiedPublicReport` takes a classifier
+equation about the provisional report. Do not read these as a proof that
+successful matching or a classifier label establishes the actual execution.
+
+The interface in `lean/conditional_wait_premises.lean`
+(`ReductionBounds.ConditionalWait.PublicProof.Premises`) separates these
+obligations. It supplements the existing component interfaces; it does not
+replace their proofs or define an analyzer in terms of coverage. Production
+API behavior is unchanged. The positive end-to-end theorem over these
+premises is the subsequent #46 obligation; the final failure, interval and
+timing composition is #47.
+
+### Source dispatcher contract
+
+The production `analyze_conditional_wait/2` delegates to
+`ConditionalWait.analyze/2`, which passes the three source functions and
+`ServiceEvidence.classify/2` to `analyze_with_evidence/6`.
+`analyze_with/5` normalizes the original keyword options, reads the supplied
+binaries, reads the caller definitions, invokes the compiled decoded caller
+resolver and resolves the service/reply path. Only then does it construct a
+provisional report. The wrapper classifies this report using the same
+original options before invoking the compiled `Result.certify/2` gate.
+
+| Boundary | Independent required behavior | Existing checked evidence and remaining obligation |
+| --- | --- | --- |
+| `Source.read_modules/1` | Process the supplied proper list of binaries in order. Index the first atom identity to the *same original bytes* (including a gzip envelope). Stop at the first unreadable binary or repeated module identity with `:unreadable_beam` or `{:duplicate_module, module}`. | #33's checked scanner/extraction facts and ordinary decoder/index regressions. Full correspondence of the independent index specification to the external decoder and dispatcher remains a premise. |
+| `Source.caller_definitions/2` | Fetch that exact indexed caller binary; decode the supported debug payload bearing the same module identity. Return the definition map preserving compiler keys, kinds, metadata and ordered clauses, or the original `{:unresolved_caller, module}` / `{:debug_info_unavailable, module}` diagnostic. | #33 checks parts of payload and map extraction; #34 checks the production resolver from decoded definitions. The dispatcher byte-to-definition correspondence remains external. |
+| `Source.resolve_reply/2` | Fetch the exact indexed server's definitions (missing module gives `{:unresolved_server, module}`; unavailable debug info retains its diagnostic), and apply the recognized callback/helper/deferred-reply shape check to the selected request. Retain `:unsupported_fifo_service` and `:unsupported_reply_path` rather than interpreting success as execution refinement. | Production matcher, #35 and #38 reference callback/trace proof and supported/rejected OTP regressions. The syntactic result correspondence and any service realization outside the exact checked artifact are distinct obligations. |
+| `ServiceEvidence.classify/2` | Inspect the resolved identity and deferred path recorded by the provisional report, re-index the original supplied bytes, and select evidence from the independently provisioned records/configuration. Classify as checked, assumed, not established or unsupported as below. This operation does not inspect the report's dependency set, timing bound or coverage conclusion. | #41/#42 exact-byte lookup and report gate; #43 evidence applicability and variant regressions. The classifier itself is a dispatcher boundary, not translated by the public proof. Record provenance and correspondence of its result to the specified lookup/option behavior remain independent premises. |
+| Options, decoded caller resolution, provisional aggregation, report gate | Preserve the actual options and resolved identities, reject invalid or unresolved paths, construct and gate the report. | Translated production normalizer, #34 caller resolver, #36 aggregate and #42 gate equations. Their results are composed over the boundary contracts, not assumed as external coverage facts. |
+
+`DecoderMeaning` describes the supported *format* and codec semantics
+independently of the analyzed report. Its `Frame` is the raw scanner's
+view: a complete FOR1/BEAM frame of its declared size, in-bounds chunks
+and alignment padding, one supported Atom/AtU8 table and at most one
+Dbgi chunk. The first atom's bytes use the documented positive-count
+length or the supported negative-count UTF-8 compact lengths; truncated
+or malformed selected data/duplicate chunks reject. Unknown chunks
+are skipped. This interface intentionally does not validate arbitrary
+executable chunks or invoke a debug backend. For a gzip signature the
+external gunzip result must be exactly the expanded frame bytes; codec
+failure yields rejection. Atom conversion must either yield the atom
+represented by the selected Latin-1/UTF-8 bytes or fail, including a
+handled system limit. The ETF contract requires a valid external term
+with the 131 prefix and consumption of **all** payload bytes (including
+supported ETF compression), or a failure. Definition validation admits
+only the matching `:debug_info_v1` / `:elixir_erl` / `:elixir_v1` payload
+with the matching module identity and proper definition list, allowed
+kinds/arity, proper metadata and clause lists, and distinct keys;
+it preserves each original kind, metadata and ordered clause list.
+Encrypted, missing, malformed, wrong-identity, wrong-backend and trailing
+data cases do not produce definitions.
+
+These semantic functions are external specification inputs: the Lean
+structures do not purport to implement raw BEAM or native codec semantics.
+`indexFrom`, `index`, `readDefinitions`, and `replyResult` specify
+the surrounding left-to-right index, identity/definition lookup and
+first-failure routing independently using those meanings. The
+`indexUnreadable`, `indexDuplicate`, `definitionsMissing` and
+`definitionsUnavailable` lemmas expose those specification branches.
+`SourceBoundary` relates the actual dispatcher outcomes to the
+specifications on the admitted normal-resource binary-list domain,
+**including failing inputs**. This is an explicit correspondence premise,
+not a proof of universal codec correctness. Limit the admitted domain
+by independently stated representation/resource conditions, not by
+successful analysis; an unmodeled exception or resource exhaustion is
+not asserted to be a structured incomplete report. The map representation
+in the equations is the one used by the Lynx term/production-component
+proofs; any needed representation correspondence remains part of the
+dispatcher witness. See the [decoder investigation](conditional_wait_triage.md#independent-binary-decoder-for-issue-33)
+for the checked extraction facts versus residual codec obligations.
+
+### Invocation, artifact and service witnesses
+
+| Premise/interface | Independent meaning and way to establish applicability |
+| --- | --- |
+| `Invocation`, `DeploymentView`, `DeployedInvocation` | An invocation starts from the actual caller/site, PID, local registered name and destination process, actual sent payload and original reply destination; its code/site observations identify the same invocation through the covered lifetime. Compare the supplied *caller* and service bytes to actual build/deployment artifacts, not only definitions or module names. Stable registration and process/code/configuration identity over this invocation require deployment discipline or observations. The local node and infinite timeout must agree with the actual call. Time-indexed observations are restricted to this invocation's modeled lifetime, not all future system activity. |
+| `InvocationLabels` | The original OTP caller PID and reference both occur in the recorded `from`; the actual sent request/argument ID and integer input are those of the whole modeled request. The model call is derived from that request's original reply pair. Each active/queued predecessor's ID and the target ID must agree with the same canonical injective encoding of their reply identities. Establish these relations using actual admission/request observations and application label allocation, not by comparing only caller PIDs or selecting a convenient report label. The Nat request IDs and PID/reference lists are the model's representations, not claims about native bit layouts. |
+| `EntryWitness` | The actual pre-append slot and ordered queue are projected to the supplied snapshots; the target is fresh, predecessor identities distinct, and idle entry has no prior queue. The entry must occur in the caller-supplied feasible set. This witness must be supplied for every feasible invocation, e.g. by independent reachable-state reasoning. AcceptedOptions/normalization checks shape, not completeness of the reachable set. |
+| `RuntimeWitness`, `ServiceInvocation` | The supplied prefix and operational microsteps are the projection of this very invocation: actual sent/dispatch/admission, entry of the original request appended at the tail, grant, completion, reply-send to original from and receipt of the matching reference. Supply the #38 serialized callback, no out-of-band mutation, normal local infinite-timeout behavior, fresh identities, queue, observation and noninterference contracts; use the reference callback lemmas with the applicable checked artifact, or independently justify the concrete implementation-to-operation relation for an assumed variant. The witness is a trace in the operational model, including finite prefixes; it is not an assumption that the reported dependencies cover it. In particular the concrete pre-append observation (holder and ordered request labels) must correspond to the actual insertion, and later admissions must not overtake the target. A successful source match or an arbitrary unrelated model trace is not such evidence. |
+| `EvidenceContext`, `ReferenceRecord`, `ApplicableRecord`, `FirstApplicable` | Represent the actual administrator-provisioned list and selected configuration, including the complete record used by the identifier check; malformed/nonmatching records cannot become applicable. Check exact service module/BEAM bytes, versioned contract and selected configuration, successful verification/audit flags, digest and identifier integrity (the latter is the deterministic ETF of the record with its identifier removed, hashed as in production). Use independent successful verification-build provenance and record retention for the exact artifact, toolchain, compiler/proof inputs and theorem identifiers. The production lookup chooses the first matching record; hash equality and a successful status flag do not authenticate it. `verifiedReference` is an external witness to the checked reference implementation/contract, not a property inferred from a classifier result. Configuration equality of records is separate from agreement with the actual deployment. |
+| `EligibleBasis`, `ClassifierBoundary` | The checked case uses that first applicable, trusted reference record. The assumed case has no applicable record and requires the explicit `:assume_one_slot_fifo_v1` option; #36/#42 normalized options connect that declaration to the original keyword input used by the classifier. The dispatcher result is constrained using only the identity, request and deferred-reply fields, not the coverage fields. Checked correspondence uses reference multiplier 2; an explicitly assumed realization requires the same operational relation for its actual multiplier. Both require the independent runtime witness. |
+
+The classifier's negative cases are also separate from the coverage
+conclusion. With no resolved server it reports not established with nil
+service/digest. A known server whose re-index/lookup of the supplied beam
+fails reports not established with nil digest. With an inspected beam,
+a nil reply and `:unsupported_fifo_service` or
+`:unsupported_reply_path` is unsupported; other unresolved nil-reply
+paths are not established. For a recognized path with no applicable
+record and no explicit assumption it reports not established with the
+beam digest. None has a checked evidence identifier, and an explicit
+assumption cannot override a rejected path. For accepted paths without
+entry snapshots the classifier can still determine service correspondence
+without claiming a covered interval. `UnlicensedBasis` records the
+unlicensed evidence shapes for #47; connecting each concrete failure
+to the final wrapper remains that issue's proof obligation.
+
+The observation bridge's assumption is not arbitrary map equivalence:
+the runtime `Enum.map/2` and proof-only `:lists.map/2` specialization
+must both successfully project the proper ordered list of whole requests
+to their actual ID labels, and observation must not change slot/queue or
+reply selection. The concrete singleton projection and translated
+`ObservationContract` remain scoped as in #41. The actual request,
+pre-append queue/holder and appending operation are linked by the invocation
+labels and runtime witnesses; no new claim about arbitrary dispatchers or
+native runtime implementations is made.
+
+### Interface handoff and validation
+
+`ResolvedInput` relates the independent indexing/definition and
+recognition success to the same caller/service bytes. `acceptedSourceOf`
+constructs the existing `AcceptedSource` input from the source-boundary
+equations, independent deployment observations and invocation labels.
+`acceptedOptionsOf` connects the supplied caller arguments to the
+original modeled request, `actualEntryCovered` exposes the entry
+witness, and `classifierOnReport` exposes the classifier equation for
+the independently licensed input using only the provisional report's
+identity and deferred-reply fields. `InvocationPremises` binds these
+interfaces to the same invocation, exact supplied bytes, original
+options, actual pre-append state, selected evidence, encoded labels and
+operational trace. Use this bundle and its projections for the #46
+composition instead of introducing a premise that restates the final
+dependency-coverage theorem. #47 must use the failure correspondence
+and preserve the existing no-coverage and timing behavior.
+
+The new file is included after the existing public proof in the same
+compiled-code Lean postlude (no new axioms, cutoffs, or runner/cache
+policy changes). Request the affected check and existing regressions:
+
+```sh
+mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs
+mix test.lean test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/conditional_wait_otp_proof_test.exs
+mix test test/reduction_bounds/conditional_wait_test.exs test/reduction_bounds/conditional_wait_beam_decoder_test.exs test/reduction_bounds/one_slot_fifo_test.exs
+mix check
+mix docs --warnings-as-errors
+```
+
+This section records the source audit and proposed checked interface,
+not a new successful Lean/OTP run. The original #38 evidence is not
+evidence that the new postlude has been elaborated. Retain the actual
+check results and any required fixes before closing #45.
+
 ## Composition at the public API boundary
 
 The existing provisional composition and the #42 evidence gate in

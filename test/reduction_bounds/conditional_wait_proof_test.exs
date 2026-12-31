@@ -16,6 +16,7 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
   @caller_proof Path.expand("../../lean/conditional_wait_caller.lean", __DIR__)
   @runtime_proof Path.expand("../../lean/conditional_wait_otp.lean", __DIR__)
   @public_proof Path.expand("../../lean/conditional_wait_public.lean", __DIR__)
+  @premises_proof Path.expand("../../lean/conditional_wait_premises.lean", __DIR__)
 
   test "the compiled wait API kernel preserves the FIFO model and report boundaries" do
     # The runner provides imports before the postlude. Include the same model
@@ -77,7 +78,8 @@ defmodule ReductionBounds.ConditionalWaitProofTest do
           Translation.from_file!(@options_proof),
           Translation.from_file!(@caller_proof),
           Translation.from_file!(@runtime_proof),
-          Translation.from_file!(@public_proof)
+          Translation.from_file!(@public_proof),
+          Translation.from_file!(@premises_proof)
         ],
         termination_suffixes: Map.new(recursive, &{&1, ~LEAN"partial_fixpoint"})
       )
