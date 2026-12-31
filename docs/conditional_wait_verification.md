@@ -847,9 +847,8 @@ the independently licensed input using only the provisional report's
 identity and deferred-reply fields. `InvocationPremises` binds these
 interfaces to the same invocation, exact supplied bytes, original
 options, actual pre-append state, selected evidence, encoded labels and
-operational trace. Use this bundle and its projections for the #46
-composition instead of introducing a premise that restates the final
-dependency-coverage theorem. #47 must use the failure correspondence
+operational trace. The #46 composition uses this bundle and its projections rather than
+introducing a premise that restates the final dependency-coverage theorem. #47 must use the failure correspondence
 and preserve the existing no-coverage and timing behavior.
 
 The new file is included after the existing public proof in the same
@@ -868,6 +867,68 @@ This section records the source audit and proposed checked interface,
 not a new successful Lean/OTP run. The original #38 evidence is not
 evidence that the new postlude has been elaborated. Retain the actual
 check results and any required fixes before closing #45.
+
+## Issue #46: positive end-to-end conditional wait coverage
+
+The composition in `lean/conditional_wait_composition.lean` connects the
+independent witnesses of #45 to the translated public analysis and its
+evidence gate. In particular, it concerns the result of
+`analyzeCertified dispatcher inv.site raw`, not merely a hypothetical
+successful adapter report or the result of matching the service code.
+
+- `invocationComposition` constructs the accepted source and options
+  operands from `InvocationPremises`, obtains the classifier result for
+  the same decoded service artifact, and applies `certifiedPublicReport`.
+  It identifies the final returned report, its actual sent request,
+  original deferred-reply destination, evidence assumptions and covered
+  FIFO interval.
+- `CoversInvocation` requires a dependency value in that very report's
+  dependency field for every wait observed or still pending in the
+  actual finite trace. Its condition holds at the actual pre-append
+  entry snapshot. The witness is equivalent to the retained encoded
+  dependency under the existing term equality relation used by the
+  aggregation proof, including deduplication. It is not a claim about
+  every condition in the union being true.
+- `invocationEndpoint` preserves the original request and proves that a
+  returned execution ends in receipt of its original matching reply
+  with the corresponding deferred payload. No return or progress is
+  required of a pending execution.
+- `normalizedTimingExact` computes the timing record for both absent
+  and supplied FIFO contracts, with absent, empirical or justified
+  pre-queue allowances. `publicConditionalWaitCoverage` uses this
+  calculation rather than assuming successful computation of the final
+  report. The theorem is uniform in the evidence flag: checked
+  correspondence uses the reference multiplier, while assumed
+  correspondence requires the separate service/runtime witness.
+- `coverageOfReturnedReport` can be applied to any finite invocation
+  satisfying the premises for the same dispatcher, public site and
+  original options, using an already returned report. Thus selecting
+  another feasible entry or finite trace cannot select another report
+  for a fixed public computation.
+
+The premises still require independently justified decoder and codec
+meaning and dispatcher correspondence, deployed caller/service identity,
+stable local registration and configuration, admissible and covered
+pre-append entry snapshots, semantic correspondence of the actual OTP
+execution, canonical and injective request labels, and applicable proof
+evidence or an explicit assumed service contract. Successful matching,
+a digest, or a classification flag alone does not establish runtime
+correspondence. The result is conditional on these premises for each
+feasible invocation and finite trace, with the normalized timing form
+described above. It neither establishes coverage before FIFO entry nor
+asserts liveness or an elapsed-time upper bound. Rejection paths and the
+consistency and soundness of timing and interval claims remain #47;
+the final verification artifact remains #39.
+
+The new file is loaded after the #45 premises in the same compiled-code
+postlude, under the existing axiom audit and without new cutoffs. Run:
+
+```sh
+mix test.lean test/reduction_bounds/conditional_wait_proof_test.exs
+```
+
+This change is a proposed composition until that check has passed in the
+project toolchain. Retain the actual test results before closing #46.
 
 ## Composition at the public API boundary
 
